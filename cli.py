@@ -1,19 +1,19 @@
 """Interface en ligne de commande.
 
-    python -m audiocomp fichier.mp3                 # -> fichier.opus (profil transparent)
-    python -m audiocomp dossier/ -f mp3 -p equilibre -o sortie/
-    python -m audiocomp --compare original.wav encode.mp3
-    python -m audiocomp album/ -p auto -f opus      # débit minimal inaudible
-    python -m audiocomp f.wav -f flac --reduction-bits   # FLAC quasi sans perte
-    python -m audiocomp --gui
+    python audiocomp.py fichier.mp3                 # -> fichier.opus (profil transparent)
+    python audiocomp.py dossier/ -f mp3 -p equilibre -o sortie/
+    python audiocomp.py --compare original.wav encode.mp3
+    python audiocomp.py album/ -p auto -f opus      # débit minimal inaudible
+    python audiocomp.py f.wav -f flac --reduction-bits   # FLAC quasi sans perte
+    python audiocomp.py                           # sans argument : interface graphique
 """
 import argparse
 import json
 import os
 import sys
 
-from . import __version__
-from .core import (AUDIO_EXTENSIONS, FORMATS, PROFILES, AudioError, compress,
+from core import __version__
+from core import (AUDIO_EXTENSIONS, FORMATS, PROFILES, AudioError, compress,
                    format_report, measure)
 
 
@@ -36,7 +36,7 @@ def _parse_cutoff(v):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="audiocomp",
+    ap = argparse.ArgumentParser(prog="audiocomp.py",
                                  description="Réduit la taille de fichiers audio de façon quasi inaudible.")
     ap.add_argument("inputs", nargs="*", help="fichiers ou dossiers audio (tout format lu par ffmpeg)")
     ap.add_argument("-f", "--format", default="opus", choices=[e[1:] for e in FORMATS],
@@ -69,9 +69,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.gui:
-        from .gui import run
-        run()
-        return 0
+        from gui import run
+        return run(a.inputs)
 
     reports = []
     try:

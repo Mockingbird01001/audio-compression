@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from audiocomp.core import (ath_db_spl, compress, decode, design_lowpass, encode,
+from core import (ath_db_spl, compress, decode, design_lowpass, encode,
                             hz_to_bark, lowpass, nmr, snr_db)
 
 SR = 48000
@@ -79,7 +79,7 @@ def test_nmr_ignores_dc_offset_removal():
 
 
 # ---------------------------------------------------------------- lissage / auto
-from audiocomp.lissage import lisser  # noqa: E402
+from lissage import lisser  # noqa: E402
 
 
 def music_like(dur=3.0):
@@ -123,3 +123,14 @@ def test_auto_bitrate_picks_cheapest_passing(tmp_path):
     ok = [e for e in tr["essais"] if e["ok"]]
     assert ok and tr["choisi"] == min(ok, key=lambda e: e["taille"])["reglage"]
     assert r.nmr.total_nmr_db <= -10 + 0.5
+
+
+@pytest.mark.parametrize("profile", ["auto", "transparent"])
+def test_compress_reports_monotonic_fraction(tmp_path, profile):
+    src = tmp_path / "s.wav"
+    encode(music_like(), SR, str(src))
+    seen = []
+    compress(str(src), str(tmp_path / "o.opus"), profile, fraction=seen.append)
+    assert seen[0] == 0.0 and seen[-1] == 1.0
+    assert all(b >= a for a, b in zip(seen, seen[1:]))
+    assert len(set(seen)) >= 4  # plusieurs étapes intermédiaires

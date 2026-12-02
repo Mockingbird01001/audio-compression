@@ -34,7 +34,7 @@ from dataclasses import dataclass, asdict
 import numpy as np
 from scipy import signal
 
-from .core import _frames_spectrum, band_model, masking_threshold, hz_to_bark
+from core import _frames_spectrum, band_model, masking_threshold, hz_to_bark
 
 N_FFT = 2048
 BLOC = 4096  # doit correspondre à la taille de bloc FLAC (cf. encode)

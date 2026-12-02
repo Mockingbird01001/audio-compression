@@ -1,7 +1,7 @@
 # Rapport technique et scientifique
 ## Réduction de taille de fichiers audio : pourquoi la perte est quasi indétectable
 
-*Projet audiocomp v3.1, décembre 2026*
+*Projet audiocomp v3.2, décembre 2026*
 
 ---
 
@@ -59,6 +59,8 @@ seuils de détection peut être supprimé ou remplacé par du bruit sans effet a
 ---
 
 ### 2. Analyse de l'ancien script (`Compression_2.1.py`)
+
+*Ce script a été supprimé du dépôt en version 3.2. Il reste consultable dans l'historique git (commit `a2f9388`).*
 
 L'ancien script reposait sur une idée valable (filtrer passe-bas puis réduire), mais
 son implémentation ne produisait pas l'effet attendu :

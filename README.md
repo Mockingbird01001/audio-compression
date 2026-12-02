@@ -15,7 +15,8 @@ Ce qui le distingue d'un simple convertisseur :
   `--fusion`, `--reduction-bits`) : ils ne modifient le spectre que là où le
   modèle prédit que l'oreille ne le percevra pas. La réduction de bits donne un
   **FLAC 33 % plus petit**, quasi sans perte.
-* **Un rapport de qualité pour chaque fichier.**
+* **Une application à glisser-déposer**, qui affiche pour chaque fichier le ratio de
+  compression, la similarité avec l'original et le pourcentage de bruit.
 
 | Exemple (`wave.wav`, 3 min, stéréo 48 kHz, 34,4 Mo) | Taille | Gain | NMR total | Verdict |
 |---|---|---|---|---|
@@ -43,12 +44,12 @@ Prérequis : **Python ≥ 3.9** et **ffmpeg** (avec libopus, libmp3lame, libvorb
 
 ```bash
 # Debian / Ubuntu
-sudo apt install ffmpeg python3-tk
+sudo apt install ffmpeg
 # macOS
-brew install ffmpeg python-tk
+brew install ffmpeg
 # Windows : https://ffmpeg.org/download.html (ajouter ffmpeg au PATH)
 
-pip install -r requirements.txt
+pip install -r requirements.txt    # numpy, scipy, PySide6 (interface graphique)
 ```
 
 ## Utilisation rapide
@@ -56,31 +57,41 @@ pip install -r requirements.txt
 ### Interface graphique
 
 ```bash
-python -m audiocomp --gui
+python audiocomp.py          # sans argument : ouvre l'application
 ```
 
-Ajoutez des fichiers, choisissez le format et le profil (dont `auto`), cochez
-éventuellement **Lissage**, **Fusion** ou **Réduction de bits**, puis cliquez sur
-**Compresser**.
-Le rapport de qualité de chaque fichier s'affiche dans le journal.
+1. **Glissez-déposez** des fichiers ou des dossiers audio n'importe où dans la fenêtre,
+   ou cliquez sur la zone de dépôt.
+2. Choisissez le format : **Opus**, **MP3**, **AAC** ou **FLAC**. Le reste (qualité,
+   traitements, dossier de destination) se trouve dans **Options avancées**, replié
+   par défaut.
+3. Cliquez sur **Compresser**. Chaque fichier affiche son **pourcentage
+   d'avancement**, et la ligne du bas donne le pourcentage du lot entier. Le même
+   bouton devient **Annuler** pendant le traitement.
+4. À la fin, une fenêtre affiche pour chaque fichier :
+   * le **ratio de compression** (ex. 20,7 : 1, soit 34,4 Mo → 1,7 Mo) ;
+   * la **similarité** : part du morceau sans différence perceptible avec l'original ;
+   * le **bruit** : énergie de l'écart avec l'original, en % de l'énergie du signal.
+
+   Double-cliquez un fichier compressé pour revoir ses résultats.
 
 ### Ligne de commande
 
 ```bash
 # un fichier -> morceau.opus à côté de la source (profil transparent)
-python -m audiocomp morceau.mp3
+python audiocomp.py morceau.mp3
 
 # un dossier entier en MP3, profil equilibre, dans sortie/, rapport JSON
-python -m audiocomp musique/ -f mp3 -p equilibre -o sortie/ --json rapport.json
+python audiocomp.py musique/ -f mp3 -p equilibre -o sortie/ --json rapport.json
 
 # débit minimal inaudible, choisi fichier par fichier
-python -m audiocomp album/ -p auto -f opus -o sortie/
+python audiocomp.py album/ -p auto -f opus -o sortie/
 
 # FLAC « quasi sans perte » : bits inaudibles retirés
-python -m audiocomp master.wav -f flac --reduction-bits
+python audiocomp.py master.wav -f flac --reduction-bits
 
 # mesurer la différence entre deux fichiers existants
-python -m audiocomp --compare original.flac copie.mp3
+python audiocomp.py --compare original.flac copie.mp3
 ```
 
 | Option | Rôle | Défaut |
@@ -98,7 +109,7 @@ python -m audiocomp --compare original.flac copie.mp3
 | `--json FICHIER` | enregistre les mesures | — |
 | `--no-eval` | encode sans mesurer (plus rapide) | — |
 | `--compare A B` | mesure seulement | — |
-| `--gui` | interface graphique | — |
+| `--gui` | ouvre l'interface (avec les fichiers donnés déjà chargés) | — |
 
 ### En Python
 
@@ -138,20 +149,20 @@ un test d'écoute ABX (voir [docs/RAPPORT.md §7](docs/RAPPORT.md#7-validation-s
 ## Structure du projet
 
 ```
-audiocomp/
-  core.py      décodage, passe-bas RIF, encodage, modèle psychoacoustique, métriques
-  auto.py      recherche du débit minimal inaudible
-  lissage.py   fusion / lissage des fréquences, réduction de bits
-  cli.py       ligne de commande
-  gui.py       interface graphique Tkinter
-tests/         tests unitaires (pytest)
+audiocomp.py   point d'entrée : interface graphique sans argument, sinon ligne de commande
+gui.py         interface graphique (Qt / PySide6, glisser-déposer)
+cli.py         ligne de commande
+core.py        décodage, passe-bas RIF, encodage, modèle psychoacoustique, métriques
+auto.py        recherche du débit minimal inaudible
+lissage.py     fusion / lissage des fréquences, réduction de bits
+assets/        polices (Space Grotesk, Instrument Serif) et icônes de l'interface
+tests/         tests unitaires et test de l'interface (pytest)
 docs/
   GUIDE.md     documentation utilisateur et développeur
   RAPPORT.md   rapport technique et scientifique
   figures/     graphiques du rapport
   resultats_wave.json   mesures brutes (profils fixes)
   resultats_v2.json     mesures brutes (auto, lissage, fusion, bits)
-Compression_2.1.py     ancien script (conservé pour référence, voir rapport §2)
 ```
 
 ## Tests
@@ -167,5 +178,6 @@ redistribution **gratuites et libres**, y compris à des fins commerciales. Les
 versions modifiées qui sont redistribuées doivent rester sous GPL v3 et fournir
 leur code source.
 
-ffmpeg, libopus, LAME et libvorbis sont des logiciels tiers sous leurs propres
+Les polices Space Grotesk et Instrument Serif (`assets/fonts/`) sont sous licence
+SIL Open Font License 1.1 ; leurs licences sont fournies à côté. Qt / PySide6 (LGPL v3), ffmpeg, libopus, LAME et libvorbis sont des logiciels tiers sous leurs propres
 licences (LGPL/GPL/BSD) ; ils sont appelés comme programmes externes.

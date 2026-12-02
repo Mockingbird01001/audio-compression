@@ -2,3 +2,10 @@ __pycache__/
 .pytest_cache/
 *.pyc
 *.wav
+# sorties audio générées
+*.opus
+*.mp3
+*.m4a
+*.aac
+*.ogg
+*.flac

@@ -6,83 +6,113 @@
 <title>Rapport audiocomp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Rapport technique : colonne de lecture unique, sommaire fixe à gauche sur grand écran */
-  --paper: #f7f9fb;
-  --ink: #17212b;
-  --muted: #5a6776;
-  --rule: #d9e0e8;
-  --accent: #1d6fd0;
-  --tint: #e9f1fb;
-  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
-  --font-body: "Literata", Georgia, "Times New Roman", serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* Charte papier / encre / orange ; un seul thème clair avec bandeau sombre */
+  --ink: #1c1c1c;
+  --paper: #f5f4f0;
+  --surface: #ffffff;
+  --line: #e0dfdb;
+  --brand: #ff5623;
+  --brand-text: #c2421a;
+  --muted: #6a6a6a;
+  --muted-light: #a3a3a0;
+  --yellow: #f9c039; --green: #32a676; --blue: #65a1f5;
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --r-md: 20px; --r-xl: 36px;
   color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #10161d; --ink: #e3e9ef; --muted: #93a1b0; --rule: #26313d;
-    --accent: #5ea3f2; --tint: #172433; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #10161d; --ink: #e3e9ef; --muted: #93a1b0; --rule: #26313d;
-  --accent: #5ea3f2; --tint: #172433; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.65 var(--font-body); }
-.wrap { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3.5rem; max-width: 74rem; margin: 0 auto; padding: 0 1.5rem; }
-nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 2.5rem 0; font: 500 0.82rem/1.4 var(--font-display); }
-nav.toc p { margin: 0 0 .8rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-size: .72rem; }
-nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
-nav.toc a { color: var(--muted); text-decoration: none; }
-nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
-main { max-width: 44rem; padding: 2.5rem 0 5rem; min-width: 0; }
-header.title { border-bottom: 2px solid var(--ink); padding-bottom: 1.4rem; margin-bottom: 2rem; }
-header.title .kicker { font: 600 .78rem/1 var(--font-mono); color: var(--accent); letter-spacing: .04em; }
-header.title h1 { font: 600 clamp(2rem, 4.5vw, 2.9rem)/1.08 var(--font-display); margin: .7rem 0 .6rem; text-wrap: balance; letter-spacing: -.01em; }
-header.title .sub { margin: 0; color: var(--muted); font-size: 1.05rem; }
-header.title dl { display: flex; flex-wrap: wrap; gap: .4rem 2rem; margin: 1.2rem 0 0; font: .8rem/1.4 var(--font-mono); color: var(--muted); }
-header.title dt { display: inline; } header.title dd { display: inline; margin: 0 0 0 .4rem; color: var(--ink); }
-h3 { font: 600 1.55rem/1.2 var(--font-display); margin: 3.2rem 0 .8rem; text-wrap: balance; padding-top: 1rem; border-top: 1px solid var(--rule); }
-h4 { font: 600 1.15rem/1.3 var(--font-display); margin: 2rem 0 .5rem; color: var(--ink); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16.5px/1.62 var(--font-sans); -webkit-font-smoothing: antialiased; }
+.serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -0.01em; }
+.label { font-size: .7rem; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); }
+.label::before { content: "( "; } .label::after { content: " )"; }
+
+/* bandeau */
+.hero { position: relative; overflow: hidden; background: var(--ink); color: var(--paper); border-radius: 0 0 var(--r-xl) var(--r-xl); padding: 3.2rem 1.5rem 2.6rem; }
+.hero::before { content: ""; position: absolute; width: 60vw; height: 60vw; top: -22vw; right: -18vw; border-radius: 50%; background: radial-gradient(circle, rgba(255,86,35,.16), transparent 65%); pointer-events: none; }
+.hero .grid { position: absolute; inset: 0; opacity: .05; pointer-events: none; background-image: linear-gradient(var(--paper) 1px, transparent 1px), linear-gradient(90deg, var(--paper) 1px, transparent 1px); background-size: 72px 72px; -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 30%, transparent 75%); mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 30%, transparent 75%); }
+.hero-inner { position: relative; max-width: 72rem; margin: 0 auto; }
+.hero .label { color: rgba(245,244,240,.6); }
+.hero h1 { margin: 1rem 0 1.1rem; font-weight: 700; font-size: clamp(2.1rem, 5.6vw, 4.4rem); line-height: .98; letter-spacing: -.035em; text-transform: uppercase; text-wrap: balance; max-width: 18ch; }
+.hero h1 .serif { color: var(--brand); font-size: 1.06em; }
+.hero .sub { color: var(--muted-light); max-width: 40rem; font-size: 1.05rem; margin: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.6rem 0 0; padding: 0; list-style: none; }
+.meta li { border: 1.5px solid #3a3a38; border-radius: 999px; padding: .35rem .9rem; font-size: .8rem; color: var(--paper); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2.2rem; }
+.stat { border-radius: var(--r-md); padding: 1.2rem 1.3rem 1.3rem; color: var(--ink); position: relative; overflow: hidden; }
+.stat::after { content: ""; position: absolute; width: 160px; height: 160px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .16; right: -55px; bottom: -70px; }
+.stat.y { background: var(--yellow); } .stat.g { background: var(--green); } .stat.b { background: var(--blue); }
+.stat .label { color: rgba(28,28,28,.75); }
+.stat b { display: block; font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.05; letter-spacing: -.03em; margin: .5rem 0 .25rem; font-variant-numeric: tabular-nums; }
+.stat span { font-size: .88rem; }
+
+/* corps */
+.wrap { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3.5rem; max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 2.8rem 0 2rem; }
+nav.toc ol { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .15rem; }
+nav.toc a { display: flex; gap: .6rem; padding: .35rem .7rem; border-radius: 999px; color: var(--ink); text-decoration: none; font-size: .86rem; font-weight: 500; line-height: 1.3; }
+nav.toc a .n { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.4rem; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--surface); outline: none; }
+nav.toc a:focus-visible { box-shadow: 0 0 0 2px var(--brand-text); }
+main { max-width: 46rem; padding: 2.4rem 0 4rem; min-width: 0; }
+h3 { display: flex; gap: .9rem; align-items: baseline; margin: 3.6rem 0 1rem; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.04; font-weight: 700; letter-spacing: -.03em; text-transform: uppercase; text-wrap: balance; }
+h3 .num { flex: none; font-size: .78rem; font-weight: 600; letter-spacing: .2em; color: var(--brand-text); border: 1.5px solid currentColor; border-radius: 999px; padding: .2rem .6rem; transform: translateY(-.35rem); }
+main > h3:first-child { margin-top: 0; }
+h4 { margin: 2.2rem 0 .5rem; font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; }
 main > hr { display: none; }
 p, li { max-width: 68ch; }
-a { color: var(--accent); }
-strong { font-weight: 600; }
-code { font: .86em var(--font-mono); background: var(--tint); padding: .08em .3em; border-radius: 3px; }
-pre { overflow-x: auto; background: var(--tint); padding: 1rem; border-radius: 4px; }
-.tbl { overflow-x: auto; margin: 1.2rem 0 1.6rem; border-top: 1px solid var(--ink); }
-table { border-collapse: collapse; width: 100%; font: .84rem/1.45 var(--font-display); font-weight: 500; font-variant-numeric: tabular-nums; }
-th { text-align: left; font-weight: 600; color: var(--muted); padding: .55rem .7rem .55rem 0; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
-td { padding: .5rem .7rem .5rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-td strong { color: var(--accent); }
-.math { overflow-x: auto; margin: 1.1rem 0; padding: .9rem 1.1rem; background: var(--tint); border-left: 3px solid var(--accent); font-size: 1.05rem; }
-.math math { font-size: 1.1em; }
-img { max-width: 100%; height: auto; display: block; margin: 1.5rem 0; background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: .4rem; }
-main > ol li, main > ul li { margin: .3rem 0; }
+a { color: var(--brand-text); text-underline-offset: 2px; }
+strong { font-weight: 700; }
+main p strong { background: linear-gradient(transparent 62%, rgba(249,192,57,.5) 62%); }
+em { font-family: var(--font-serif); font-size: 1.08em; }
+code { font: .86em ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: var(--surface); border: 1px solid var(--line); padding: .05em .35em; border-radius: 6px; }
+.tbl { overflow-x: auto; margin: 1.3rem 0 1.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: .4rem 1.1rem .6rem; }
+table { border-collapse: collapse; width: 100%; font-size: .86rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: .66rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); padding: .7rem .8rem .6rem 0; border-bottom: 1.5px solid var(--ink); vertical-align: bottom; }
+td { padding: .6rem .8rem .6rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td strong { color: var(--brand-text); }
+td code { background: var(--paper); }
+.math { overflow-x: auto; margin: 1.2rem 0; padding: 1rem 1.3rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); font-size: 1.05rem; }
+.math math { font-size: 1.12em; }
+img { display: block; max-width: 100%; height: auto; margin: 1.5rem 0; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); padding: .6rem; }
+main ol li, main ul li { margin: .35rem 0; }
+footer { background: var(--ink); color: var(--muted-light); border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 2.4rem 1.5rem; }
+footer .in { max-width: 72rem; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: .88rem; }
+footer b { color: var(--paper); }
 @media (max-width: 900px) {
   .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 1rem; }
-  nav.toc { position: static; max-height: none; padding: 1.5rem 0 0; border-bottom: 1px solid var(--rule); }
-  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); padding-bottom: 1rem; }
-  main { padding-top: 1.5rem; }
+  nav.toc { position: static; max-height: none; padding: 1.8rem 0 .5rem; }
+  nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding: 2.4rem 1rem 2rem; }
 }
 </style>
 </head>
 <body>
-<div class="wrap">
-<nav class="toc" aria-label="Sommaire"><p>Sommaire</p><ol><li><a href="#resume">Résumé</a></li><li><a href="#1-probleme-pose">1. Problème posé</a></li><li><a href="#2-analyse-de-lancien-script-compression_21py">2. Analyse de l'ancien script (Compression_2.1.py)</a></li><li><a href="#3-fondements-psychoacoustiques">3. Fondements psychoacoustiques</a></li><li><a href="#4-pourquoi-le-snr-ne-mesure-pas-laudibilite">4. Pourquoi le SNR ne mesure pas l'audibilité</a></li><li><a href="#5-methode">5. Méthode</a></li><li><a href="#6-resultats">6. Résultats</a></li><li><a href="#7-validation-subjective-protocole-abx">7. Validation subjective : protocole ABX</a></li><li><a href="#8-limites-et-validite">8. Limites et validité</a></li><li><a href="#9-extension-1-debit-automatique-par-fichier">9. Extension 1 : débit automatique par fichier</a></li><li><a href="#10-extension-2-fusion-et-lissage-des-frequences">10. Extension 2 : fusion et lissage des fréquences</a></li><li><a href="#11-conclusion-generale">11. Conclusion générale</a></li><li><a href="#12-references">12. Références</a></li></ol></nav>
-<main>
-<header class="title">
-  <div class="kicker">RAPPORT TECHNIQUE · audiocomp v3.1</div>
-  <h1>Réduction de taille de fichiers audio : pourquoi la perte est quasi indétectable</h1>
-  <p class="sub">Psychoacoustique, méthode de mesure (NMR, ITU-R BS.1387), résultats, débit automatique, fusion et lissage des fréquences.</p>
-  <dl><div><dt>Date</dt><dd>décembre 2026</dd></div><div><dt>Fichier de test</dt><dd>wave.wav · 48 kHz · stéréo · 179 s</dd></div><div><dt>Licence</dt><dd>GPL v3</dd></div></dl>
+<header class="hero">
+  <div class="grid" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <div class="label">Rapport technique · audiocomp v3.2</div>
+    <h1>Réduire les fichiers audio, <span class="serif">sans perte audible</span></h1>
+    <p class="sub">Pourquoi la réduction est quasi indétectable : psychoacoustique, mesure du bruit sous le seuil de masquage (ITU-R BS.1387), résultats, débit automatique, fusion et lissage des fréquences.</p>
+    <ul class="meta"><li>Décembre 2026</li><li>wave.wav · 48 kHz · stéréo · 179 s</li><li>Licence GPL v3</li></ul>
+    <div class="stats">
+      <div class="stat y"><div class="label">Taille</div><b>−95 %</b><span>Opus automatique : 34,4 → 1,7 Mo (ratio 20,7 : 1)</span></div>
+      <div class="stat g"><div class="label">Similarité</div><b>99,0 %</b><span>du morceau sans différence perceptible prédite</span></div>
+      <div class="stat b"><div class="label">FLAC allégé</div><b>−33 %</b><span>réduction de bits, bruit 22,5 dB sous le masque</span></div>
+    </div>
+  </div>
 </header>
+<div class="wrap">
+<nav class="toc" aria-label="Sommaire"><div class="label">Sommaire</div><ol><li><a href="#resume"><span class="n"></span>Résumé</a></li><li><a href="#1-probleme-pose"><span class="n">01</span>Problème posé</a></li><li><a href="#2-analyse-de-lancien-script-compression_21py"><span class="n">02</span>Analyse de l'ancien script (Compression_2.1.py)</a></li><li><a href="#3-fondements-psychoacoustiques"><span class="n">03</span>Fondements psychoacoustiques</a></li><li><a href="#4-pourquoi-le-snr-ne-mesure-pas-laudibilite"><span class="n">04</span>Pourquoi le SNR ne mesure pas l'audibilité</a></li><li><a href="#5-methode"><span class="n">05</span>Méthode</a></li><li><a href="#6-resultats"><span class="n">06</span>Résultats</a></li><li><a href="#7-validation-subjective-protocole-abx"><span class="n">07</span>Validation subjective : protocole ABX</a></li><li><a href="#8-limites-et-validite"><span class="n">08</span>Limites et validité</a></li><li><a href="#9-extension-1-debit-automatique-par-fichier"><span class="n">09</span>Extension 1 : débit automatique par fichier</a></li><li><a href="#10-extension-2-fusion-et-lissage-des-frequences"><span class="n">10</span>Extension 2 : fusion et lissage des fréquences</a></li><li><a href="#11-conclusion-generale"><span class="n">11</span>Conclusion générale</a></li><li><a href="#12-references"><span class="n">12</span>Références</a></li></ol></nav>
+<main>
+<p><em>Projet audiocomp v3.2, décembre 2026</em></p>
 <hr />
 <h3 id="resume">Résumé</h3>
 <p>Le programme réduit la taille d'un fichier audio PCM de <strong>85 à 94 %</strong>. Pour cela, il
@@ -119,7 +149,7 @@ Ce rapport démontre que la dégradation est <em>prédite</em> inaudible, à l'a
 reconnu et calibré par des témoins. La preuve formelle d'indétectabilité pour un
 auditeur donné passe par un test ABX (§7).</p>
 <hr />
-<h3 id="1-probleme-pose">1. Problème posé</h3>
+<h3 id="1-probleme-pose"><span class="num">01</span>Problème posé</h3>
 <p>Un fichier PCM 16 bits / 48 kHz stéréo représente 1 536 kb/s (11,5 Mo/min).
 Un codage sans perte (FLAC) exploite la redondance statistique et ne gagne que 40 à 65 %.
 Pour aller au-delà, il faut retirer de l'information. La question scientifique est
@@ -128,7 +158,8 @@ donc : <strong>quelle information peut-on retirer sans que la différence soit p
 résolution finie, en fréquence, en temps et en niveau. Tout ce qui tombe sous ses
 seuils de détection peut être supprimé ou remplacé par du bruit sans effet audible.</p>
 <hr />
-<h3 id="2-analyse-de-lancien-script-compression_21py">2. Analyse de l'ancien script (<code>Compression_2.1.py</code>)</h3>
+<h3 id="2-analyse-de-lancien-script-compression_21py"><span class="num">02</span>Analyse de l'ancien script (<code>Compression_2.1.py</code>)</h3>
+<p><em>Ce script a été supprimé du dépôt en version 3.2. Il reste consultable dans l'historique git (commit <code>a2f9388</code>).</em></p>
 <p>L'ancien script reposait sur une idée valable (filtrer passe-bas puis réduire), mais
 son implémentation ne produisait pas l'effet attendu :</p>
 <div class="tbl"><table>
@@ -168,7 +199,7 @@ Le gain de taille (×2) est par ailleurs inférieur à celui de FLAC, qui est sa
 (§5.1). Elle confie la réduction principale à un codec perceptuel et <strong>mesure</strong> le
 résultat.</p>
 <hr />
-<h3 id="3-fondements-psychoacoustiques">3. Fondements psychoacoustiques</h3>
+<h3 id="3-fondements-psychoacoustiques"><span class="num">03</span>Fondements psychoacoustiques</h3>
 <h4 id="31-seuil-absolu-daudition">3.1 Seuil absolu d'audition</h4>
 <p>Un son pur n'est perçu, en silence, qu'au-dessus d'un niveau qui dépend de sa
 fréquence. L'approximation de Terhardt (1979), utilisée dans le modèle, s'écrit :</p>
@@ -227,7 +258,7 @@ chaque instant</strong>, sous le seuil de masquage, il est théoriquement inaudi
 C'est le critère du <em>Noise-to-Mask Ratio</em> (Brandenburg, 1987) :</p>
 <div class="math">\[\text{NMR}_k = 10\log_{10}\frac{N_k}{M_k}, \qquad \text{inaudible si } \text{NMR}_k &lt; 0\ \text{dB}\]</div>
 <hr />
-<h3 id="4-pourquoi-le-snr-ne-mesure-pas-laudibilite">4. Pourquoi le SNR ne mesure pas l'audibilité</h3>
+<h3 id="4-pourquoi-le-snr-ne-mesure-pas-laudibilite"><span class="num">04</span>Pourquoi le SNR ne mesure pas l'audibilité</h3>
 <p>Les mesures montrent un SNR de 22 à 36 dB pour des encodages jugés transparents.
 C'est un SNR comparable à celui d'une cassette audio. Ce n'est pas une contradiction :</p>
 <ul>
@@ -245,7 +276,7 @@ C'est un SNR comparable à celui d'une cassette audio. Ce n'est pas une contradi
 (23,8 dB) que MP3 V0 (36,0 dB), alors que les deux sont transparents. <strong>Seule une
 mesure perceptuelle permet de conclure.</strong></p>
 <hr />
-<h3 id="5-methode">5. Méthode</h3>
+<h3 id="5-methode"><span class="num">05</span>Méthode</h3>
 <h4 id="51-chaine-de-traitement">5.1 Chaîne de traitement</h4>
 <ol>
 <li><strong>Décodage universel</strong> : ffmpeg convertit l'entrée (tout format) en PCM flottant
@@ -355,7 +386,7 @@ trois façons :</p>
    exclue de l'analyse, et un test unitaire couvre ce cas.</li>
 </ol>
 <hr />
-<h3 id="6-resultats">6. Résultats</h3>
+<h3 id="6-resultats"><span class="num">06</span>Résultats</h3>
 <p>Fichier de test : <code>wave.wav</code>, PCM 16 bits, 48 kHz, stéréo, 179 s, 34,38 Mo.
 Mesures brutes : <a href="resultats_wave.json"><code>resultats_wave.json</code></a>.</p>
 <div class="tbl"><table>
@@ -559,7 +590,7 @@ Mesures brutes : <a href="resultats_wave.json"><code>resultats_wave.json</code><
 </tbody>
 </table></div>
 <hr />
-<h3 id="7-validation-subjective-protocole-abx">7. Validation subjective : protocole ABX</h3>
+<h3 id="7-validation-subjective-protocole-abx"><span class="num">07</span>Validation subjective : protocole ABX</h3>
 <p>Le seul moyen d'établir l'indétectabilité <em>pour un auditeur et un matériel donnés</em>
 est un test en double aveugle. Protocole recommandé, inspiré de l'ITU-R BS.1116-3 :</p>
 <ol>
@@ -577,7 +608,7 @@ est un test en double aveugle. Protocole recommandé, inspiré de l'ITU-R BS.111
    (ITU-R BS.1534) avec ancres basse qualité.</li>
 </ol>
 <hr />
-<h3 id="8-limites-et-validite">8. Limites et validité</h3>
+<h3 id="8-limites-et-validite"><span class="num">08</span>Limites et validité</h3>
 <ul>
 <li><strong>Modèle simplifié.</strong> Le modèle ne reprend pas tout PEAQ : pas de filtre oreille
   externe/moyenne, pas d'étalement temporel de l'excitation, pas de réseau de neurones
@@ -599,7 +630,7 @@ est un test en double aveugle. Protocole recommandé, inspiré de l'ITU-R BS.111
   auditeurs et des contenus. Il ne s'agit pas d'une garantie universelle.</li>
 </ul>
 <hr />
-<h3 id="9-extension-1-debit-automatique-par-fichier">9. Extension 1 : débit automatique par fichier</h3>
+<h3 id="9-extension-1-debit-automatique-par-fichier"><span class="num">09</span>Extension 1 : débit automatique par fichier</h3>
 <h4 id="91-principe">9.1 Principe</h4>
 <p>Les encodeurs du marché appliquent un réglage choisi à l'avance (par exemple
 « 160 kb/s » ou « V0 »), le même pour un quatuor à cordes et pour du rock saturé.
@@ -690,7 +721,7 @@ encodeur, pas du format.</p>
 <li>Le temps de calcul est environ 5 fois celui d'un encodage simple.</li>
 </ul>
 <hr />
-<h3 id="10-extension-2-fusion-et-lissage-des-frequences">10. Extension 2 : fusion et lissage des fréquences</h3>
+<h3 id="10-extension-2-fusion-et-lissage-des-frequences"><span class="num">10</span>Extension 2 : fusion et lissage des fréquences</h3>
 <h4 id="101-principe">10.1 Principe</h4>
 <p>C'était l'intention de l'ancien script : moyenner, c'est-à-dire « lisser », les
 fréquences pour réduire l'information. La version 3.1 l'applique <strong>dans le domaine
@@ -850,7 +881,7 @@ mesurable. Le traitement réellement utile est la réduction adaptative de la pr
 avant un codage sans perte. Les options <code>--lissage</code> et <code>--fusion</code> restent
 disponibles à titre expérimental, mesurées à chaque usage.</p>
 <hr />
-<h3 id="11-conclusion-generale">11. Conclusion générale</h3>
+<h3 id="11-conclusion-generale"><span class="num">11</span>Conclusion générale</h3>
 <div class="tbl"><table>
 <thead>
 <tr>
@@ -892,7 +923,7 @@ nouveau traitement du signal : Opus et AAC sont le fruit de décennies de recher
 la <strong>mesure systématique</strong> de la qualité perçue, et son usage pour <strong>décider</strong> du
 réglage fichier par fichier.</p>
 <hr />
-<h3 id="12-references">12. Références</h3>
+<h3 id="12-references"><span class="num">12</span>Références</h3>
 <ol>
 <li>E. Zwicker, H. Fastl, <em>Psychoacoustics: Facts and Models</em>, Springer (3e éd., 2007).</li>
 <li>E. Terhardt, « Calculating virtual pitch », <em>Hearing Research</em>, 1, 1979, p. 155-182.</li>
@@ -913,12 +944,13 @@ réglage fichier par fichier.</p>
 </ol>
 </main>
 </div>
+<footer><div class="in"><span><b>audiocomp</b> · compression audio mesurée par modèle psychoacoustique</span><span>Logiciel libre, GNU GPL v3</span></div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script>
 document.querySelectorAll(".math").forEach(function (el) {
   var tex = el.textContent.trim().replace(/^\\\[|\\\]$/g, "");
   try { if (window.katex) katex.render(tex, el, { displayMode: true, output: "mathml", throwOnError: false }); }
-  catch (e) { /* le texte LaTeX reste lisible */ }
+  catch (e) { /* le LaTeX reste lisible en texte */ }
 });
 </script>
 </body>

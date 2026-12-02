@@ -13,12 +13,13 @@ le pré-traitement est donc compté dans l'erreur.
 """
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 
 import numpy as np
 
-from .core import FORMATS, AudioError, encode, quick_nmr
+from core import FORMATS, AudioError, encode, quick_nmr
 
 # échelles de réglage, de la plus économe à la plus fidèle
 LADDERS = {
@@ -29,9 +30,16 @@ LADDERS = {
 }
 
 
+def max_trials(ext: str) -> int:
+    """Nombre maximal d'essais de la dichotomie pour ce format."""
+    family = FORMATS.get(ext, (None,))[0]
+    n = len(LADDERS.get(family, []))
+    return math.ceil(math.log2(n + 1)) if n else 0
+
+
 def search_bitrate(ref: np.ndarray, x: np.ndarray, sr: int, ext: str,
                    cible_nmr: float = -10.0, max_perturbe_pct: float = 1.0,
-                   progress=lambda m: None):
+                   progress=lambda m: None, on_trial=lambda: None):
     family = FORMATS.get(ext, (None,))[0]
     if family not in LADDERS:
         raise AudioError(f"Débit automatique impossible pour {ext} "
@@ -52,6 +60,7 @@ def search_bitrate(ref: np.ndarray, x: np.ndarray, sr: int, ext: str,
             essais.append({"reglage": label, "taille": os.path.getsize(path),
                            "nmr_db": n.total_nmr_db, "perturbe_pct": n.disturbed_frames_pct,
                            "ok": ok})
+            on_trial()
             if ok:
                 best, hi = mid, mid - 1
             else:

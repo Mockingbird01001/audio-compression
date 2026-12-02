@@ -8,6 +8,8 @@ ogg, opus, m4a/aac, aiff, wma, vidéo avec piste audio, ...).
 
 from __future__ import annotations
 
+__version__ = "3.2.0"
+
 import json
 import math
 import os
@@ -354,6 +356,18 @@ def log_spectral_distance_db(ref, test, sr, n_fft=2048) -> float:
     return float(np.mean(np.sqrt(np.mean(d, axis=0))))
 
 
+def spectral_noise_pct(ref, test, n_fft=2048, hop=1024) -> float:
+    """Bruit en % de l'énergie du signal, mesuré sur les spectres d'amplitude
+    (insensible à la phase, comme le NMR) : 100 · Σ(|X|-|Y|)² / Σ|X|²."""
+    num = den = 0.0
+    for c in range(ref.shape[1]):
+        X = np.abs(_frames_spectrum(ref[:, c].astype(np.float64), n_fft, hop))
+        Y = np.abs(_frames_spectrum(test[:, c].astype(np.float64), n_fft, hop))
+        num += float(np.sum((X - Y) ** 2))
+        den += float(np.sum(X ** 2))
+    return 100.0 * num / den if den > 0 else 0.0
+
+
 def energy_above_db(x, sr, f0) -> float:
     """Part d'énergie au-dessus de f0 (dB relatifs à l'énergie totale)."""
     X = np.abs(np.fft.rfft(x.mean(axis=1))) ** 2
@@ -384,6 +398,8 @@ class Report:
     segmental_snr_db: float
     lsd_db: float
     energy_removed_above_cutoff_db: float | None
+    noise_pct: float          # énergie du bruit / énergie du signal, en %
+    similarity_pct: float     # % de la durée sans différence perceptible (100 - trames perturbées)
     nmr: NMRResult
     nmr_strict: NMRResult
     verdict: str
@@ -435,6 +451,8 @@ def measure(src: str, out: str, profile: str = "?", cutoff: float | None = None,
         lsd_db=round(log_spectral_distance_db(ref_a, tst_a, sr), 2),
         energy_removed_above_cutoff_db=(round(energy_above_db(ref, sr, cutoff), 1)
                                         if cutoff and cutoff < sr / 2 else None),
+        noise_pct=round(spectral_noise_pct(ref_a, tst_a), 3),
+        similarity_pct=round(100.0 - n.disturbed_frames_pct, 2),
         nmr=n, nmr_strict=n_strict, verdict=verdict_from(n),
         extra=extra or {},
     )
@@ -444,41 +462,64 @@ def compress(src: str, out: str, profile: str = "transparent",
              cutoff: float | None | str = "auto", evaluate: bool = True,
              progress=lambda msg: None, lissage: bool = False,
              lissage_opts: dict | None = None, cible_nmr: float = -10.0,
-             max_perturbe_pct: float = 1.0) -> Report | None:
+             max_perturbe_pct: float = 1.0, fraction=lambda f: None) -> Report | None:
     """Pipeline complet : décodage -> passe-bas -> [lissage] -> encodage -> mesure.
 
     profile="auto" : recherche le plus petit débit dont le NMR total reste
-    sous `cible_nmr` avec moins de `max_perturbe_pct` % de trames perturbées."""
+    sous `cible_nmr` avec moins de `max_perturbe_pct` % de trames perturbées.
+    `fraction(f)` reçoit l'avancement du fichier, de 0.0 à 1.0."""
     if profile not in PROFILES and profile != "auto":
         raise ValueError(f"Profil inconnu : {profile} (choix : {', '.join(PROFILES)}, auto)")
     if cutoff == "auto":
         cutoff = PROFILES.get(profile, {}).get("cutoff")
+    # avancement : poids des étapes, proportionnels à leur durée mesurée
+    ext = os.path.splitext(out)[1].lower()
+    n_trials = 0
+    if profile == "auto":
+        from auto import max_trials
+        n_trials = max_trials(ext)
+    total = 1 + 1 + 2 * bool(lissage) + 3 * n_trials + 1 + 4 * bool(evaluate)
+    done = [0.0]
+
+    def advance(units):
+        done[0] += units
+        fraction(min(done[0] / total, 1.0))
+
+    fraction(0.0)
     progress(f"Décodage de {os.path.basename(src)}")
     ref, sr = decode(src)
+    advance(1)
     x = ref
     if cutoff and cutoff + 1000 < sr / 2:
         progress(f"Passe-bas {cutoff:.0f} Hz")
         x = lowpass(x, sr, cutoff)
     else:
         cutoff = None
+    advance(1)
     extra = {}
     if lissage:
-        from .lissage import lisser
+        from lissage import lisser
         progress("Fusion / lissage des fréquences")
         x, st = lisser(x, sr, **(lissage_opts or {}))
         extra["lissage"] = st.to_dict()
+        advance(2)
     opts = None
     if profile == "auto":
-        from .auto import search_bitrate
-        ext = os.path.splitext(out)[1].lower()
-        opts, trace = search_bitrate(ref, x, sr, ext, cible_nmr, max_perturbe_pct, progress)
+        from auto import search_bitrate
+        opts, trace = search_bitrate(ref, x, sr, ext, cible_nmr, max_perturbe_pct, progress,
+                                     on_trial=lambda: advance(3))
+        advance(3 * (n_trials - len(trace["essais"])))  # dichotomie terminée plus tôt
         extra["recherche_debit"] = trace
     progress(f"Encodage -> {os.path.basename(out)}")
     encode(x, sr, out, "transparent" if profile == "auto" else profile, opts=opts)
+    advance(1)
     if not evaluate:
+        fraction(1.0)
         return None
     progress("Mesure psychoacoustique")
-    return measure(src, out, profile, cutoff, ref=ref, extra=extra)
+    rep_ = measure(src, out, profile, cutoff, ref=ref, extra=extra)
+    fraction(1.0)
+    return rep_
 
 
 def format_report(r: Report) -> str:
@@ -490,6 +531,7 @@ def format_report(r: Report) -> str:
         f"Taille            : {r.size_in_bytes/1e6:.2f} Mo -> {r.size_out_bytes/1e6:.2f} Mo"
         f"  (x{r.ratio}, -{r.reduction_pct} %)",
         f"Débit             : {r.bitrate_in_kbps} -> {r.bitrate_out_kbps} kb/s",
+        f"Similarité        : {r.similarity_pct} %   Bruit : {r.noise_pct} %",
         f"SNR / SNR segm.   : {r.snr_db} dB / {r.segmental_snr_db} dB",
         f"Distance log-spec.: {r.lsd_db} dB",
         f"NMR total         : {n.total_nmr_db} dB   (< 0 dB = bruit sous le masque)",

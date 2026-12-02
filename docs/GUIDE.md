@@ -62,15 +62,44 @@ Une marge plus grande est plus sûre, mais l'effet est plus faible.
 
 ## 3. Interface graphique
 
-`python -m audiocomp --gui` ouvre une fenêtre Tkinter :
+`python audiocomp.py`, sans argument, ouvre l'application (Qt / PySide6).
+`python audiocomp.py --gui fichiers…` l'ouvre avec des fichiers déjà chargés.
 
-1. **Ajouter des fichiers…** (sélection multiple).
-2. Choisir **Format** et **Profil**, et éventuellement un **dossier de sortie**.
-   Sinon, chaque fichier est écrit à côté de sa source.
-3. **Compresser**. Le traitement se fait dans un fil séparé : la fenêtre reste
-   réactive et la barre de progression avance fichier par fichier.
+L'application tient sur un seul écran :
 
-Sous Linux, Tkinter s'installe avec `sudo apt install python3-tk`.
+| Élément | Rôle |
+|---|---|
+| Zone de dépôt | glisser-déposer de fichiers **et de dossiers**, n'importe où dans la fenêtre ; un clic ouvre le sélecteur. Elle occupe tout l'écran tant que la liste est vide, puis se réduit à un bandeau « Ajouter d'autres fichiers » |
+| Liste | nom, taille, puis l'état : *En attente*, barre et **pourcentage** pendant le traitement, *✓ ratio* une fois terminé, *Échec* (détail en infobulle). Le × retire un fichier ; un double-clic rouvre ses résultats |
+| Format | pastilles Opus, MP3, AAC, FLAC, avec une phrase d'aide sous le choix. Ogg Vorbis et WAV restent disponibles en ligne de commande |
+| Options avancées (repliées) | **Qualité** : Auto, Maximale, Équilibrée, Compacte (désactivée en FLAC). **Traitements** : réduction de bits (FLAC uniquement), lissage, fusion. **Destination** : à côté des originaux, ou un dossier au choix |
+| Barre du bas | avancement du lot (« 47 % · fichier 2/3 · Essai 80k »), *Vider la liste*, bouton **Compresser** qui devient **Annuler** pendant le traitement |
+
+Le pourcentage d'un fichier suit les étapes réelles de la compression, pondérées par
+leur durée : décodage, filtrage, essais de débit du profil Auto, encodage et mesure.
+En profil Auto, la dichotomie peut finir avant le nombre maximal d'essais : le
+pourcentage fait alors un saut en avant. Il ne recule jamais.
+
+**Fenêtre de résultat** : elle s'ouvre à la fin du lot, avec trois valeurs par fichier.
+
+| Valeur | Définition |
+|---|---|
+| Ratio de compression | taille d'origine ÷ taille compressée |
+| Similarité | 100 % − part des fenêtres de 43 ms où une bande critique dépasse son seuil de masquage de plus de 1,5 dB, c'est-à-dire la part du morceau sans différence perceptible prédite |
+| Bruit | 100 × Σ(\|X\| − \|Y\|)² / Σ\|X\|², sur les spectres d'amplitude : énergie de l'écart rapportée à celle du signal |
+
+Le bruit en % ne suffit pas à juger l'audibilité. Le témoin MP3 64 kb/s n'a que
+0,72 % de bruit, mais 52,8 % de similarité seulement : son bruit tombe là où il
+s'entend. Opus automatique a 0,28 % de bruit et 99,0 % de similarité.
+
+**Apparence.** L'interface applique sa propre palette claire (papier, encre, orange)
+et ses polices, embarquées dans `assets/fonts/`. Elle reste donc identique et lisible
+quel que soit le thème du système, y compris en thème sombre (GNOME `prefer-dark`).
+`tests/test_gui.py` vérifie ce point en démarrant l'application avec une palette sombre.
+
+Le traitement tourne dans un fil séparé (`QThread`) : la fenêtre reste utilisable.
+**Annuler** arrête après le fichier en cours. Fermer la fenêtre pendant un traitement
+demande une confirmation.
 
 ## 4. Architecture
 
@@ -84,7 +113,7 @@ Sous Linux, Tkinter s'installe avec `sudo apt install python3-tk`.
                                     align() → snr / lsd / nmr(peaq) / nmr(strict)
 ```
 
-| Fonction (`audiocomp/core.py`) | Rôle |
+| Fonction (`core.py`) | Rôle |
 |---|---|
 | `probe(path)` | fréquence, canaux, durée, codec (ffprobe) |
 | `decode(path, sr, ch)` | tout format → `np.ndarray float32 [n, ch]` |
@@ -101,12 +130,14 @@ Sous Linux, Tkinter s'installe avec `sudo apt install python3-tk`.
 
 1. Ajouter l'extension dans `FORMATS` : `".ext": (famille, codec_ffmpeg, conteneur)`.
 2. Ajouter les options de la famille dans chaque entrée de `PROFILES`.
-3. Ajouter l'extension au test paramétré `test_roundtrip_all_formats`.
+3. Pour l'interface, ajouter une pastille dans `FORMATS_UI` (`gui.py`).
+4. Ajouter l'extension au test paramétré `test_roundtrip_all_formats`.
 
 ### Ajouter un profil
 
 Ajouter une entrée dans `PROFILES` (clé `cutoff` + options par famille). Elle
-apparaît automatiquement dans la CLI et dans la GUI.
+apparaît automatiquement dans la CLI. Pour l'interface, ajoutez-le aussi à
+`PROFILES_UI` dans `gui.py`, avec son libellé et sa description.
 
 ## 5. Tests
 
@@ -121,18 +152,24 @@ d'encodage dans chaque format, la reconstruction parfaite de la TFCT du module d
 lissage, le respect du masque par chaque traitement, l'effacement réel des bits, et
 le choix du réglage le plus économe par la recherche automatique.
 
+`tests/test_gui.py` lance l'interface sans écran (`QT_QPA_PLATFORM=offscreen`). Il
+simule un glisser-déposer d'un fichier et d'un dossier, puis vérifie que les fichiers
+non audio et les doublons sont écartés. Il lance ensuite la compression et vérifie
+les fichiers produits, l'ouverture d'une seule fenêtre de résultat et les bornes des
+trois valeurs affichées.
+
 ## 6. Reproduire les mesures du rapport
 
 ```bash
 for p in transparent equilibre compact; do
-  python -m audiocomp wave.wav -f opus -p $p -o bench/$p --json bench/opus_$p.json
+  python audiocomp.py wave.wav -f opus -p $p -o bench/$p --json bench/opus_$p.json
 done
 for f in mp3 m4a ogg flac; do
-  python -m audiocomp wave.wav -f $f -o bench/transparent
+  python audiocomp.py wave.wav -f $f -o bench/transparent
 done
 # témoins volontairement dégradés
 ffmpeg -i wave.wav -c:a libmp3lame -b:a 64k bench/ctrl_mp3_64.mp3
-python -m audiocomp --compare wave.wav bench/ctrl_mp3_64.mp3
+python audiocomp.py --compare wave.wav bench/ctrl_mp3_64.mp3
 ```
 
 Les mesures brutes sont dans `docs/resultats_wave.json`.
