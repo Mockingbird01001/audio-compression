@@ -200,7 +200,7 @@ filtré** : l'effet du passe-bas fait donc partie de l'erreur mesurée.
 | Analyse | TFD, fenêtre de Hann 2048 points (42,7 ms), recouvrement 50 % | modèle FFT de BS.1387 |
 | Normalisation | Parseval ; sinus pleine échelle = **96 dB SPL** | hypothèse d'écoute forte, donc **défavorable** |
 | Bandes | 1 Bark (25 bandes à 48 kHz) | §3.2 |
-| Bruit | (|X_ref| − |X_test|)² par raie, sommé par bande | insensible à la phase, comme BS.1387 |
+| Bruit | `(∣X_ref∣ − ∣X_test∣)²` par raie, sommé par bande | insensible à la phase, comme BS.1387 |
 | Étalement | Schroeder (§3.3) | |
 | Offset | 3 dB jusqu'à 12 Bark, puis 0,25·z dB | valeurs de BS.1387 |
 | Plancher | seuil de Terhardt, minimum sur la bande | |
@@ -414,7 +414,7 @@ Ce budget est partagé entre les opérations activées :
 
 | Opération | Ce qu'elle fait | Erreur introduite |
 |---|---|---|
-| **Lissage** (≥ 18 Bark, environ 4,4 kHz) | les amplitudes de la bande sont remplacées par leur moyenne quadratique, phases conservées : la bande devient une enveloppe lisse | (|X_k| − RMS_b)², appliquée seulement si la somme tient dans le budget |
+| **Lissage** (≥ 18 Bark, environ 4,4 kHz) | les amplitudes de la bande sont remplacées par leur moyenne quadratique, phases conservées : la bande devient une enveloppe lisse | `(∣X_k∣ − RMS_b)²`, appliquée seulement si la somme tient dans le budget |
 | **Fusion** | les raies les plus faibles de la bande sont mises à zéro tant que leur énergie cumulée tient dans le budget | énergie des raies supprimées |
 | **Réduction de bits** | par bloc de 4096 échantillons, k bits de poids faible sont mis à zéro, avec le plus grand k dont le bruit d'arrondi (Δ²/12, blanc) reste sous le masque **de toutes les bandes** (principe de lossyWAV, Robinson 2007) | bruit blanc de pas Δ = 2^k |
 
