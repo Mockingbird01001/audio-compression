@@ -1,0 +1,1224 @@
+[
+ [
+  "Opus auto",
+  {
+   "source": "wave.wav",
+   "output": "bench/Opus_auto.opus",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 1659837,
+   "ratio": 20.71,
+   "reduction_pct": 95.2,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 74.2,
+   "lag_samples": 0,
+   "snr_db": 20.68,
+   "segmental_snr_db": 20.65,
+   "lsd_db": 5.58,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -11.07,
+    "disturbed_frames_pct": 0.97,
+    "max_band_nmr_db": 10.23,
+    "band_nmr_db": [
+     -16.9,
+     -22.3,
+     -21.7,
+     -24.1,
+     -23.1,
+     -20.6,
+     -19.0,
+     -17.5,
+     -16.8,
+     -16.5,
+     -15.3,
+     -14.3,
+     -14.5,
+     -12.0,
+     -12.2,
+     -10.3,
+     -9.6,
+     -8.8,
+     -7.8,
+     -6.9,
+     -6.4,
+     -6.8,
+     -6.5,
+     -6.4,
+     -19.1
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 14.96,
+    "disturbed_frames_pct": 97.88,
+    "max_band_nmr_db": 33.13,
+    "band_nmr_db": [
+     -5.7,
+     -9.2,
+     -8.2,
+     -9.0,
+     -6.3,
+     -2.5,
+     0.2,
+     2.5,
+     4.0,
+     5.1,
+     7.6,
+     9.5,
+     10.0,
+     13.4,
+     14.0,
+     16.8,
+     18.0,
+     19.2,
+     20.2,
+     20.8,
+     20.7,
+     18.8,
+     17.5,
+     15.5,
+     -16.5
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "recherche_debit": {
+     "choisi": "72k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "144k",
+       "taille": 3345083,
+       "nmr_db": -16.79,
+       "perturbe_pct": 0.01,
+       "ok": true
+      },
+      {
+       "reglage": "80k",
+       "taille": 1844760,
+       "nmr_db": -11.74,
+       "perturbe_pct": 0.36,
+       "ok": true
+      },
+      {
+       "reglage": "48k",
+       "taille": 1121247,
+       "nmr_db": -8.58,
+       "perturbe_pct": 7.51,
+       "ok": false
+      },
+      {
+       "reglage": "64k",
+       "taille": 1474773,
+       "nmr_db": -10.33,
+       "perturbe_pct": 1.89,
+       "ok": false
+      },
+      {
+       "reglage": "72k",
+       "taille": 1659837,
+       "nmr_db": -11.07,
+       "perturbe_pct": 0.97,
+       "ok": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "Opus auto + lissage m6",
+  {
+   "source": "wave.wav",
+   "output": "bench/Opus_auto__lissage_m6.opus",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 1668112,
+   "ratio": 20.61,
+   "reduction_pct": 95.1,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 74.5,
+   "lag_samples": 0,
+   "snr_db": 20.68,
+   "segmental_snr_db": 20.66,
+   "lsd_db": 5.74,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -11.08,
+    "disturbed_frames_pct": 0.64,
+    "max_band_nmr_db": 10.21,
+    "band_nmr_db": [
+     -16.8,
+     -22.4,
+     -21.8,
+     -24.2,
+     -23.1,
+     -20.5,
+     -19.0,
+     -17.5,
+     -16.8,
+     -16.6,
+     -15.3,
+     -14.3,
+     -14.5,
+     -12.0,
+     -12.2,
+     -10.3,
+     -9.6,
+     -8.8,
+     -7.6,
+     -6.9,
+     -6.4,
+     -6.8,
+     -6.6,
+     -6.6,
+     -19.0
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 14.89,
+    "disturbed_frames_pct": 97.83,
+    "max_band_nmr_db": 33.08,
+    "band_nmr_db": [
+     -5.7,
+     -9.2,
+     -8.2,
+     -9.0,
+     -6.3,
+     -2.6,
+     0.2,
+     2.6,
+     3.9,
+     5.1,
+     7.6,
+     9.5,
+     10.0,
+     13.4,
+     13.9,
+     16.7,
+     17.9,
+     19.1,
+     20.3,
+     20.7,
+     20.5,
+     18.7,
+     17.3,
+     15.4,
+     -16.6
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 0.0,
+     "bandes_lissees_pct": 39.44,
+     "bits_supprimes_moy": 0.0,
+     "marge_db": 6
+    },
+    "recherche_debit": {
+     "choisi": "72k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "144k",
+       "taille": 3358581,
+       "nmr_db": -16.43,
+       "perturbe_pct": 0.01,
+       "ok": true
+      },
+      {
+       "reglage": "80k",
+       "taille": 1853346,
+       "nmr_db": -11.72,
+       "perturbe_pct": 0.21,
+       "ok": true
+      },
+      {
+       "reglage": "48k",
+       "taille": 1127591,
+       "nmr_db": -8.7,
+       "perturbe_pct": 4.86,
+       "ok": false
+      },
+      {
+       "reglage": "64k",
+       "taille": 1482773,
+       "nmr_db": -10.38,
+       "perturbe_pct": 1.37,
+       "ok": false
+      },
+      {
+       "reglage": "72k",
+       "taille": 1668112,
+       "nmr_db": -11.08,
+       "perturbe_pct": 0.64,
+       "ok": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "Opus auto + lissage m10",
+  {
+   "source": "wave.wav",
+   "output": "bench/Opus_auto__lissage_m10.opus",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 1663688,
+   "ratio": 20.66,
+   "reduction_pct": 95.2,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 74.3,
+   "lag_samples": 0,
+   "snr_db": 20.68,
+   "segmental_snr_db": 20.66,
+   "lsd_db": 5.65,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -11.15,
+    "disturbed_frames_pct": 0.66,
+    "max_band_nmr_db": 10.21,
+    "band_nmr_db": [
+     -16.9,
+     -22.4,
+     -21.8,
+     -24.2,
+     -23.1,
+     -20.5,
+     -18.9,
+     -17.5,
+     -16.8,
+     -16.6,
+     -15.3,
+     -14.3,
+     -14.5,
+     -12.1,
+     -12.2,
+     -10.3,
+     -9.6,
+     -8.8,
+     -7.8,
+     -7.0,
+     -6.4,
+     -6.9,
+     -6.7,
+     -6.6,
+     -19.2
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 14.88,
+    "disturbed_frames_pct": 97.84,
+    "max_band_nmr_db": 33.08,
+    "band_nmr_db": [
+     -5.7,
+     -9.2,
+     -8.2,
+     -9.0,
+     -6.3,
+     -2.6,
+     0.2,
+     2.6,
+     3.9,
+     5.1,
+     7.6,
+     9.5,
+     10.0,
+     13.4,
+     13.9,
+     16.7,
+     18.0,
+     19.1,
+     20.2,
+     20.7,
+     20.5,
+     18.7,
+     17.3,
+     15.4,
+     -16.6
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 0.0,
+     "bandes_lissees_pct": 31.3,
+     "bits_supprimes_moy": 0.0,
+     "marge_db": 10
+    },
+    "recherche_debit": {
+     "choisi": "72k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "144k",
+       "taille": 3351603,
+       "nmr_db": -16.79,
+       "perturbe_pct": 0.01,
+       "ok": true
+      },
+      {
+       "reglage": "80k",
+       "taille": 1848746,
+       "nmr_db": -11.8,
+       "perturbe_pct": 0.23,
+       "ok": true
+      },
+      {
+       "reglage": "48k",
+       "taille": 1124078,
+       "nmr_db": -8.71,
+       "perturbe_pct": 5.08,
+       "ok": false
+      },
+      {
+       "reglage": "64k",
+       "taille": 1478622,
+       "nmr_db": -10.42,
+       "perturbe_pct": 1.3,
+       "ok": false
+      },
+      {
+       "reglage": "72k",
+       "taille": 1663688,
+       "nmr_db": -11.15,
+       "perturbe_pct": 0.66,
+       "ok": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "Opus auto + fusion m6",
+  {
+   "source": "wave.wav",
+   "output": "bench/Opus_auto__fusion_m6.opus",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 2044530,
+   "ratio": 16.81,
+   "reduction_pct": 94.1,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 91.4,
+   "lag_samples": 0,
+   "snr_db": 15.9,
+   "segmental_snr_db": 15.6,
+   "lsd_db": 5.51,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -10.54,
+    "disturbed_frames_pct": 0.72,
+    "max_band_nmr_db": 13.49,
+    "band_nmr_db": [
+     -15.1,
+     -14.1,
+     -14.7,
+     -15.6,
+     -14.9,
+     -15.2,
+     -14.3,
+     -13.6,
+     -13.3,
+     -12.7,
+     -12.4,
+     -12.2,
+     -12.0,
+     -10.9,
+     -10.7,
+     -9.8,
+     -9.2,
+     -8.8,
+     -8.1,
+     -7.5,
+     -7.1,
+     -7.4,
+     -7.0,
+     -6.9,
+     -18.8
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 15.02,
+    "disturbed_frames_pct": 98.46,
+    "max_band_nmr_db": 35.86,
+    "band_nmr_db": [
+     -3.3,
+     -0.8,
+     -0.6,
+     -0.5,
+     1.8,
+     3.0,
+     4.8,
+     6.6,
+     7.6,
+     8.9,
+     10.3,
+     11.6,
+     12.8,
+     14.8,
+     15.5,
+     17.5,
+     18.4,
+     19.1,
+     19.8,
+     20.2,
+     20.0,
+     18.4,
+     17.1,
+     14.9,
+     -17.1
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 75.6,
+     "bandes_lissees_pct": 0.0,
+     "bits_supprimes_moy": 0.0,
+     "marge_db": 6
+    },
+    "recherche_debit": {
+     "choisi": "80k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "144k",
+       "taille": 3586030,
+       "nmr_db": -12.23,
+       "perturbe_pct": 0.17,
+       "ok": true
+      },
+      {
+       "reglage": "80k",
+       "taille": 2044530,
+       "nmr_db": -10.54,
+       "perturbe_pct": 0.72,
+       "ok": true
+      },
+      {
+       "reglage": "48k",
+       "taille": 1279176,
+       "nmr_db": -8.36,
+       "perturbe_pct": 7.9,
+       "ok": false
+      },
+      {
+       "reglage": "64k",
+       "taille": 1650725,
+       "nmr_db": -9.68,
+       "perturbe_pct": 2.52,
+       "ok": false
+      },
+      {
+       "reglage": "72k",
+       "taille": 1847191,
+       "nmr_db": -10.16,
+       "perturbe_pct": 1.4,
+       "ok": false
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "Opus auto + fusion+lissage m6",
+  {
+   "source": "wave.wav",
+   "output": "bench/Opus_auto__fusionlissage_m6.opus",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 2000046,
+   "ratio": 17.19,
+   "reduction_pct": 94.2,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 89.4,
+   "lag_samples": 0,
+   "snr_db": 17.38,
+   "segmental_snr_db": 16.97,
+   "lsd_db": 5.11,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -11.28,
+    "disturbed_frames_pct": 0.91,
+    "max_band_nmr_db": 13.19,
+    "band_nmr_db": [
+     -16.4,
+     -16.5,
+     -17.0,
+     -18.3,
+     -17.6,
+     -17.4,
+     -16.7,
+     -15.8,
+     -15.5,
+     -15.0,
+     -14.4,
+     -13.9,
+     -13.8,
+     -12.2,
+     -12.2,
+     -10.8,
+     -10.0,
+     -9.4,
+     -8.5,
+     -7.6,
+     -7.1,
+     -7.5,
+     -7.0,
+     -6.9,
+     -19.3
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 14.69,
+    "disturbed_frames_pct": 98.0,
+    "max_band_nmr_db": 36.92,
+    "band_nmr_db": [
+     -4.7,
+     -2.7,
+     -2.3,
+     -2.7,
+     -0.5,
+     1.2,
+     2.8,
+     4.7,
+     5.7,
+     7.0,
+     8.8,
+     10.2,
+     11.3,
+     13.7,
+     14.3,
+     16.7,
+     17.9,
+     18.7,
+     19.7,
+     20.2,
+     20.1,
+     18.5,
+     17.1,
+     15.0,
+     -17.2
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 69.08,
+     "bandes_lissees_pct": 32.7,
+     "bits_supprimes_moy": 0.0,
+     "marge_db": 6
+    },
+    "recherche_debit": {
+     "choisi": "80k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "144k",
+       "taille": 3527593,
+       "nmr_db": -14.17,
+       "perturbe_pct": 0.17,
+       "ok": true
+      },
+      {
+       "reglage": "80k",
+       "taille": 2000046,
+       "nmr_db": -11.28,
+       "perturbe_pct": 0.91,
+       "ok": true
+      },
+      {
+       "reglage": "48k",
+       "taille": 1246608,
+       "nmr_db": -8.51,
+       "perturbe_pct": 8.87,
+       "ok": false
+      },
+      {
+       "reglage": "64k",
+       "taille": 1612857,
+       "nmr_db": -10.12,
+       "perturbe_pct": 2.85,
+       "ok": false
+      },
+      {
+       "reglage": "72k",
+       "taille": 1806318,
+       "nmr_db": -10.74,
+       "perturbe_pct": 1.79,
+       "ok": false
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "MP3 auto",
+  {
+   "source": "wave.wav",
+   "output": "bench/MP3_auto.mp3",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 2592501,
+   "ratio": 13.26,
+   "reduction_pct": 92.5,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 115.8,
+   "lag_samples": 0,
+   "snr_db": 26.26,
+   "segmental_snr_db": 29.37,
+   "lsd_db": 3.88,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -12.35,
+    "disturbed_frames_pct": 0.32,
+    "max_band_nmr_db": 11.6,
+    "band_nmr_db": [
+     -28.8,
+     -30.8,
+     -32.1,
+     -31.6,
+     -30.4,
+     -31.7,
+     -28.2,
+     -27.4,
+     -25.7,
+     -24.1,
+     -21.4,
+     -19.9,
+     -18.2,
+     -15.0,
+     -13.9,
+     -12.6,
+     -11.6,
+     -10.3,
+     -9.1,
+     -7.8,
+     -7.1,
+     -7.0,
+     -6.2,
+     -7.2,
+     -22.1
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 11.92,
+    "disturbed_frames_pct": 97.8,
+    "max_band_nmr_db": 34.83,
+    "band_nmr_db": [
+     -17.9,
+     -18.0,
+     -19.9,
+     -17.2,
+     -14.4,
+     -15.0,
+     -9.9,
+     -7.9,
+     -5.5,
+     -3.1,
+     0.7,
+     2.8,
+     5.4,
+     9.5,
+     11.2,
+     12.7,
+     14.5,
+     16.3,
+     17.1,
+     17.7,
+     17.3,
+     16.4,
+     16.1,
+     13.2,
+     -20.1
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "recherche_debit": {
+     "choisi": "V5",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "V5",
+       "taille": 2592501,
+       "nmr_db": -12.35,
+       "perturbe_pct": 0.32,
+       "ok": true
+      },
+      {
+       "reglage": "V8",
+       "taille": 1893117,
+       "nmr_db": -9.06,
+       "perturbe_pct": 13.28,
+       "ok": false
+      },
+      {
+       "reglage": "V7",
+       "taille": 2000493,
+       "nmr_db": -9.58,
+       "perturbe_pct": 8.26,
+       "ok": false
+      },
+      {
+       "reglage": "V6",
+       "taille": 2259741,
+       "nmr_db": -10.8,
+       "perturbe_pct": 2.6,
+       "ok": false
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "AAC auto",
+  {
+   "source": "wave.wav",
+   "output": "bench/AAC_auto.m4a",
+   "profile": "auto",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 4884086,
+   "ratio": 7.04,
+   "reduction_pct": 85.8,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 218.2,
+   "lag_samples": 0,
+   "snr_db": 30.21,
+   "segmental_snr_db": 32.28,
+   "lsd_db": 2.14,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -16.46,
+    "disturbed_frames_pct": 0.93,
+    "max_band_nmr_db": 18.93,
+    "band_nmr_db": [
+     -20.3,
+     -24.0,
+     -25.6,
+     -27.8,
+     -26.5,
+     -26.6,
+     -26.2,
+     -26.5,
+     -27.3,
+     -26.2,
+     -23.8,
+     -23.1,
+     -22.2,
+     -20.7,
+     -21.2,
+     -19.7,
+     -18.7,
+     -16.9,
+     -14.1,
+     -12.3,
+     -11.4,
+     -10.7,
+     -10.1,
+     -9.8,
+     -27.5
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 6.66,
+    "disturbed_frames_pct": 92.22,
+    "max_band_nmr_db": 36.31,
+    "band_nmr_db": [
+     -10.8,
+     -11.2,
+     -12.9,
+     -14.2,
+     -12.4,
+     -10.6,
+     -9.1,
+     -9.3,
+     -9.3,
+     -7.3,
+     -4.1,
+     -2.8,
+     -1.3,
+     1.3,
+     1.8,
+     4.8,
+     6.8,
+     8.8,
+     10.6,
+     11.4,
+     12.1,
+     12.3,
+     12.9,
+     12.3,
+     -23.2
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "recherche_debit": {
+     "choisi": "208k",
+     "cible_nmr_db": -10.0,
+     "max_perturbe_pct": 1.0,
+     "essais": [
+      {
+       "reglage": "192k",
+       "taille": 4515319,
+       "nmr_db": -15.14,
+       "perturbe_pct": 1.07,
+       "ok": false
+      },
+      {
+       "reglage": "256k",
+       "taille": 5888217,
+       "nmr_db": -19.1,
+       "perturbe_pct": 0.26,
+       "ok": true
+      },
+      {
+       "reglage": "224k",
+       "taille": 5254062,
+       "nmr_db": -17.32,
+       "perturbe_pct": 0.67,
+       "ok": true
+      },
+      {
+       "reglage": "208k",
+       "taille": 4884086,
+       "nmr_db": -16.46,
+       "perturbe_pct": 0.93,
+       "ok": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ [
+  "FLAC + bits m3",
+  {
+   "source": "wave.wav",
+   "output": "bench/FLAC__bits_m3.flac",
+   "profile": "transparent",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 8631706,
+   "ratio": 3.98,
+   "reduction_pct": 74.9,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 385.7,
+   "lag_samples": 0,
+   "snr_db": 45.41,
+   "segmental_snr_db": 34.73,
+   "lsd_db": 4.53,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -22.5,
+    "disturbed_frames_pct": 0.0,
+    "max_band_nmr_db": -0.28,
+    "band_nmr_db": [
+     -35.1,
+     -35.9,
+     -37.7,
+     -41.7,
+     -41.4,
+     -40.3,
+     -38.1,
+     -40.4,
+     -38.5,
+     -36.2,
+     -33.8,
+     -32.6,
+     -31.6,
+     -28.9,
+     -26.7,
+     -24.1,
+     -23.2,
+     -22.7,
+     -21.9,
+     -20.1,
+     -18.5,
+     -16.0,
+     -14.8,
+     -15.5,
+     -24.5
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": -7.36,
+    "disturbed_frames_pct": 25.07,
+    "max_band_nmr_db": 21.35,
+    "band_nmr_db": [
+     -28.7,
+     -26.1,
+     -27.6,
+     -31.8,
+     -32.4,
+     -30.4,
+     -27.6,
+     -26.6,
+     -25.1,
+     -22.8,
+     -18.9,
+     -17.2,
+     -15.8,
+     -14.3,
+     -13.2,
+     -10.9,
+     -8.5,
+     -6.8,
+     -5.9,
+     -5.2,
+     -4.1,
+     -2.6,
+     -0.3,
+     1.9,
+     -24.2
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 0.0,
+     "bandes_lissees_pct": 0.0,
+     "bits_supprimes_moy": 3.17,
+     "marge_db": 3
+    }
+   }
+  }
+ ],
+ [
+  "FLAC + bits m6",
+  {
+   "source": "wave.wav",
+   "output": "bench/FLAC__bits_m6.flac",
+   "profile": "transparent",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 9242795,
+   "ratio": 3.72,
+   "reduction_pct": 73.1,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 413.0,
+   "lag_samples": 0,
+   "snr_db": 47.68,
+   "segmental_snr_db": 34.91,
+   "lsd_db": 3.79,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -25.27,
+    "disturbed_frames_pct": 0.0,
+    "max_band_nmr_db": -8.71,
+    "band_nmr_db": [
+     -37.6,
+     -38.4,
+     -41.9,
+     -47.9,
+     -49.5,
+     -48.3,
+     -46.8,
+     -47.1,
+     -46.0,
+     -44.3,
+     -40.9,
+     -39.7,
+     -38.7,
+     -38.1,
+     -37.8,
+     -36.8,
+     -34.7,
+     -30.2,
+     -24.4,
+     -21.4,
+     -20.0,
+     -18.4,
+     -17.7,
+     -17.7,
+     -26.8
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": -9.97,
+    "disturbed_frames_pct": 17.16,
+    "max_band_nmr_db": 17.17,
+    "band_nmr_db": [
+     -31.3,
+     -28.3,
+     -30.7,
+     -35.2,
+     -36.0,
+     -33.4,
+     -30.4,
+     -29.6,
+     -28.4,
+     -25.8,
+     -22.0,
+     -20.2,
+     -18.7,
+     -17.3,
+     -16.1,
+     -13.3,
+     -10.7,
+     -9.2,
+     -8.4,
+     -7.4,
+     -6.1,
+     -4.8,
+     -2.9,
+     -1.1,
+     -26.4
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 0.0,
+     "bandes_lissees_pct": 0.0,
+     "bits_supprimes_moy": 2.74,
+     "marge_db": 6
+    }
+   }
+  }
+ ],
+ [
+  "FLAC + fusion+bits m6",
+  {
+   "source": "wave.wav",
+   "output": "bench/FLAC__fusionbits_m6.flac",
+   "profile": "transparent",
+   "cutoff_hz": null,
+   "sample_rate": 48000,
+   "channels": 2,
+   "duration_s": 179.04,
+   "size_in_bytes": 34375758,
+   "size_out_bytes": 9065059,
+   "ratio": 3.79,
+   "reduction_pct": 73.6,
+   "bitrate_in_kbps": 1536.0,
+   "bitrate_out_kbps": 405.1,
+   "lag_samples": 0,
+   "snr_db": 16.96,
+   "segmental_snr_db": 17.45,
+   "lsd_db": 7.1,
+   "energy_removed_above_cutoff_db": null,
+   "nmr": {
+    "total_nmr_db": -13.0,
+    "disturbed_frames_pct": 0.03,
+    "max_band_nmr_db": 3.75,
+    "band_nmr_db": [
+     -17.0,
+     -13.9,
+     -14.3,
+     -15.6,
+     -14.9,
+     -14.8,
+     -14.5,
+     -13.7,
+     -13.8,
+     -13.1,
+     -12.7,
+     -13.1,
+     -12.4,
+     -12.0,
+     -11.7,
+     -11.5,
+     -11.4,
+     -11.7,
+     -11.7,
+     -11.8,
+     -11.8,
+     -11.7,
+     -12.2,
+     -12.9,
+     -19.0
+    ]
+   },
+   "nmr_strict": {
+    "total_nmr_db": 10.04,
+    "disturbed_frames_pct": 95.19,
+    "max_band_nmr_db": 22.74,
+    "band_nmr_db": [
+     -5.8,
+     -1.2,
+     -1.0,
+     -0.8,
+     1.5,
+     2.3,
+     3.8,
+     5.4,
+     6.4,
+     7.8,
+     9.0,
+     9.8,
+     11.2,
+     12.4,
+     13.3,
+     14.3,
+     14.5,
+     14.3,
+     13.9,
+     12.9,
+     11.8,
+     10.2,
+     8.0,
+     5.2,
+     -18.3
+    ]
+   },
+   "verdict": "quasi indétectable (bruit nettement sous le seuil de masquage)",
+   "extra": {
+    "lissage": {
+     "raies_fusionnees_pct": 75.6,
+     "bandes_lissees_pct": 0.0,
+     "bits_supprimes_moy": 2.74,
+     "marge_db": 6
+    }
+   }
+  }
+ ]
+]

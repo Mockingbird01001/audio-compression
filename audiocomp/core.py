@@ -1,0 +1,509 @@
+"""
+Cœur du projet : décodage multi-format, pré-filtrage, encodage perceptuel
+et mesure objective de la dégradation (SNR, LSD, NMR psychoacoustique).
+
+Tous les formats lus par ffmpeg sont acceptés en entrée (wav, mp3, flac,
+ogg, opus, m4a/aac, aiff, wma, vidéo avec piste audio, ...).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass, asdict, field
+
+import numpy as np
+from scipy import signal
+
+# --------------------------------------------------------------------------
+# Profils d'encodage
+# --------------------------------------------------------------------------
+# cutoff : fréquence de coupure du pré-filtre passe-bas (Hz) ; None = aucun.
+# Les débits sont ceux reconnus comme transparents / quasi transparents dans
+# les tests d'écoute publics (Hydrogenaudio, tests EBU/Opus).
+PROFILES = {
+    "transparent": {
+        "cutoff": None,
+        "opus": ["-b:a", "160k", "-vbr", "on"],
+        "mp3": ["-q:a", "0"],          # LAME V0  (~245 kb/s)
+        "aac": ["-b:a", "256k"],
+        "ogg": ["-q:a", "7"],
+    },
+    "equilibre": {
+        "cutoff": 18000.0,
+        "opus": ["-b:a", "128k", "-vbr", "on"],
+        "mp3": ["-q:a", "2"],          # LAME V2  (~190 kb/s)
+        "aac": ["-b:a", "192k"],
+        "ogg": ["-q:a", "5"],
+    },
+    "compact": {
+        "cutoff": 16000.0,
+        "opus": ["-b:a", "96k", "-vbr", "on"],
+        "mp3": ["-q:a", "4"],          # LAME V4  (~165 kb/s)
+        "aac": ["-b:a", "128k"],
+        "ogg": ["-q:a", "3"],
+    },
+}
+
+# extension de sortie -> (famille, codec ffmpeg, conteneur)
+FORMATS = {
+    ".opus": ("opus", "libopus", "opus"),
+    ".mp3": ("mp3", "libmp3lame", "mp3"),
+    ".m4a": ("aac", "aac", "ipod"),
+    ".aac": ("aac", "aac", "adts"),
+    ".ogg": ("ogg", "libvorbis", "ogg"),
+    ".flac": ("flac", "flac", "flac"),
+    ".wav": ("wav", "pcm_s16le", "wav"),
+}
+
+AUDIO_EXTENSIONS = {
+    ".wav", ".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac",
+    ".aif", ".aiff", ".wma", ".alac", ".ape", ".wv", ".mka", ".webm", ".mp4",
+}
+
+
+class AudioError(RuntimeError):
+    pass
+
+
+def _require_ffmpeg() -> None:
+    for tool in ("ffmpeg", "ffprobe"):
+        if shutil.which(tool) is None:
+            raise AudioError(f"'{tool}' est introuvable : installez ffmpeg.")
+
+
+# --------------------------------------------------------------------------
+# Entrées / sorties
+# --------------------------------------------------------------------------
+def probe(path: str) -> dict:
+    """Renvoie sample_rate, channels, duration, codec et bit_rate du 1er flux audio."""
+    _require_ffmpeg()
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "a:0",
+           "-show_entries", "stream=sample_rate,channels,codec_name,bit_rate:format=duration,bit_rate",
+           "-of", "json", path]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise AudioError(f"Lecture impossible de {path} : {res.stderr.strip()}")
+    info = json.loads(res.stdout)
+    if not info.get("streams"):
+        raise AudioError(f"Aucun flux audio dans {path}")
+    st, fmt = info["streams"][0], info.get("format", {})
+    br = st.get("bit_rate") or fmt.get("bit_rate")
+    return {
+        "sample_rate": int(st["sample_rate"]),
+        "channels": int(st["channels"]),
+        "codec": st.get("codec_name"),
+        "duration": float(fmt.get("duration", 0.0)),
+        "bit_rate": int(br) if br and br != "N/A" else None,
+    }
+
+
+def decode(path: str, sample_rate: int | None = None,
+           channels: int | None = None) -> tuple[np.ndarray, int]:
+    """Décode n'importe quel fichier audio en float32 [n_echantillons, n_canaux]."""
+    info = probe(path)
+    sr = sample_rate or info["sample_rate"]
+    ch = channels or info["channels"]
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0",
+           "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", str(ch), "-"]
+    res = subprocess.run(cmd, capture_output=True)
+    if res.returncode != 0:
+        raise AudioError(f"Décodage impossible de {path} : {res.stderr.decode(errors='replace')}")
+    data = np.frombuffer(res.stdout, dtype="<f4").reshape(-1, ch)
+    return data.copy(), sr
+
+
+def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
+           opts: list | None = None) -> None:
+    """Encode un signal float32 [n, ch] vers out_path ; le format suit l'extension.
+    `opts` remplace les options du profil (utilisé par la recherche de débit)."""
+    _require_ffmpeg()
+    ext = os.path.splitext(out_path)[1].lower()
+    if ext not in FORMATS:
+        raise AudioError(f"Format de sortie non géré : {ext} (choix : {', '.join(FORMATS)})")
+    family, codec, container = FORMATS[ext]
+    if opts is None:
+        opts = PROFILES.get(profile, PROFILES["transparent"]).get(family, [])
+    if family == "wav":
+        opts = []
+    elif family == "flac":
+        # s16 : conserve les bits nuls produits par le module de lissage ;
+        # blocs de 4096 alignés sur ceux du module (audiocomp.lissage.BLOC)
+        opts = ["-compression_level", "8", "-sample_fmt", "s16", "-frame_size", "4096"]
+    ch = x.shape[1]
+    cmd = ["ffmpeg", "-v", "error", "-y",
+           "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "-",
+           "-c:a", codec, *opts]
+    if family == "opus" and sr not in (8000, 12000, 16000, 24000, 48000):
+        cmd += ["-ar", "48000"]
+    cmd += ["-f", container, out_path]
+    pcm = np.clip(x, -1.0, 1.0).astype("<f4").tobytes()
+    res = subprocess.run(cmd, input=pcm, capture_output=True)
+    if res.returncode != 0:
+        raise AudioError(f"Encodage impossible : {res.stderr.decode(errors='replace')}")
+
+
+# --------------------------------------------------------------------------
+# Pré-filtrage : passe-bas FIR à phase linéaire (fenêtre de Kaiser)
+# --------------------------------------------------------------------------
+def design_lowpass(sr: int, cutoff: float, transition: float = 1000.0,
+                   attenuation_db: float = 100.0) -> np.ndarray:
+    """Filtre RIF passe-bas : bande passante plate jusqu'à `cutoff`,
+    atténuation >= attenuation_db à partir de cutoff + transition."""
+    nyq = sr / 2.0
+    if cutoff + transition >= nyq:
+        raise ValueError("cutoff + transition doit rester sous la fréquence de Nyquist")
+    numtaps, beta = signal.kaiserord(attenuation_db, transition / nyq)
+    numtaps |= 1  # nombre impair -> retard entier (numtaps-1)/2
+    # le point -6 dB est placé au milieu de la bande de transition
+    return signal.firwin(numtaps, cutoff + transition / 2.0, window=("kaiser", beta), fs=sr)
+
+
+def lowpass(x: np.ndarray, sr: int, cutoff: float, transition: float = 1000.0) -> np.ndarray:
+    """Applique le passe-bas sans retard (compensation du retard de groupe)."""
+    h = design_lowpass(sr, cutoff, transition)
+    y = signal.oaconvolve(x, h[:, None], mode="same", axes=0)
+    return y.astype(np.float32)
+
+
+# --------------------------------------------------------------------------
+# Modèle psychoacoustique simplifié (inspiré de Johnston 1988 / ITU-R BS.1387)
+# --------------------------------------------------------------------------
+FULL_SCALE_SPL = 96.0  # hypothèse d'écoute : sinus pleine échelle = 96 dB SPL
+
+
+def hz_to_bark(f):
+    f = np.asarray(f, dtype=float)
+    return 13.0 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500.0) ** 2)
+
+
+def ath_db_spl(f):
+    """Seuil absolu d'audition (Terhardt 1979), en dB SPL."""
+    k = np.maximum(np.asarray(f, dtype=float), 20.0) / 1000.0
+    return 3.64 * k ** -0.8 - 6.5 * np.exp(-0.6 * (k - 3.3) ** 2) + 1e-3 * k ** 4
+
+
+def _spl_to_power(db):
+    # puissance (moyenne quadratique) correspondant à un niveau en dB SPL
+    return 0.5 * 10.0 ** ((np.asarray(db) - FULL_SCALE_SPL) / 10.0)
+
+
+def _frames_spectrum(x_mono: np.ndarray, n_fft: int, hop: int) -> np.ndarray:
+    """Spectre complexe one-sided normalisé (Parseval) : [frames, bins] ;
+    |X|^2 donne directement la puissance moyenne par bin."""
+    w = signal.get_window("hann", n_fft)
+    n = len(x_mono)
+    if n < n_fft:
+        x_mono = np.pad(x_mono, (0, n_fft - n))
+    idx = np.arange(0, len(x_mono) - n_fft + 1, hop)
+    frames = np.lib.stride_tricks.sliding_window_view(x_mono, n_fft)[idx]
+    # retrait de la composante continue par trame : évite sa fuite spectrale
+    # (lobe principal de Hann) dans les bins audibles 20-50 Hz
+    frames = (frames - frames.mean(axis=1, keepdims=True)) * w
+    X = np.fft.rfft(frames, axis=1)
+    return X * np.sqrt(2.0 / (n_fft * np.sum(w ** 2)))
+
+
+@dataclass
+class NMRResult:
+    total_nmr_db: float           # moyenne (énergétique) bruit/masque, toutes bandes et trames
+    disturbed_frames_pct: float   # % trames où une bande dépasse le masque de > 1.5 dB
+    max_band_nmr_db: float        # pire valeur observée
+    band_nmr_db: list = field(default_factory=list)  # moyenne par bande critique (Bark)
+
+
+@dataclass
+class BandModel:
+    """Découpage en bandes critiques et constantes du modèle de masquage."""
+    freqs: np.ndarray        # fréquences des bins
+    band_of_bin: np.ndarray  # index de bande (Bark) de chaque bin
+    B: np.ndarray            # matrice bins -> bandes (bins < 20 Hz exclus)
+    S: np.ndarray            # étalement inter-bandes (linéaire)
+    ath_pow: np.ndarray      # seuil absolu par bande (puissance)
+    n_bands: int
+
+
+def band_model(sr: int, n_fft: int) -> BandModel:
+    freqs = np.fft.rfftfreq(n_fft, 1.0 / sr)
+    bark = hz_to_bark(freqs)
+    n_bands = int(np.floor(bark.max())) + 1
+    band_of_bin = np.minimum(np.floor(bark).astype(int), n_bands - 1)
+    B = np.zeros((len(freqs), n_bands))
+    B[np.arange(len(freqs)), band_of_bin] = 1.0
+    # sous 20 Hz (dont la composante continue) rien n'est audible : exclu.
+    # (libopus supprime par exemple l'offset DC, ce qui n'est pas une dégradation)
+    B[freqs < 20.0, :] = 0.0
+
+    # fonction d'étalement (Schroeder) entre bandes, en linéaire
+    dz = np.arange(n_bands)[None, :] - np.arange(n_bands)[:, None]  # masquée - masquante
+    sf_db = 15.81 + 7.5 * (dz + 0.474) - 17.5 * np.sqrt(1 + (dz + 0.474) ** 2)
+    S = 10.0 ** (sf_db / 10.0)
+    # normalisation : l'étalement ne doit pas créer d'énergie dans la bande elle-même
+    S /= np.diag(S)[:, None]
+
+    # seuil absolu par bande : minimum de l'ATH sur les bins audibles de la bande
+    ath_bins = ath_db_spl(freqs)
+    audible = freqs >= 20.0
+    ath_band = np.array([ath_bins[(band_of_bin == b) & audible].min()
+                         if np.any((band_of_bin == b) & audible) else 120.0
+                         for b in range(n_bands)])
+    return BandModel(freqs, band_of_bin, B, S, _spl_to_power(ath_band), n_bands)
+
+
+def masking_threshold(P: np.ndarray, bm: BandModel, mode: str = "peaq") -> np.ndarray:
+    """Seuil de masquage par bande [trames, bandes] à partir du spectre de
+    puissance normalisé P [trames, bins]."""
+    Pb = P @ bm.B
+    z = np.arange(bm.n_bands)[None, :] + 0.5
+    if mode == "peaq":
+        offset_db = np.where(z <= 12, 3.0, 0.25 * z)
+    else:
+        # tonalité (Johnston) via la platitude spectrale de chaque trame
+        eps = 1e-20
+        gm = np.exp(np.mean(np.log(P + eps), axis=1))
+        am = np.mean(P, axis=1) + eps
+        sfm_db = 10 * np.log10(gm / am + eps)
+        alpha = np.clip(sfm_db / -60.0, 0.0, 1.0)[:, None]
+        offset_db = alpha * (14.5 + z) + (1 - alpha) * 5.5
+    return np.maximum((Pb @ bm.S) * 10.0 ** (-offset_db / 10.0), bm.ath_pow[None, :])
+
+
+def nmr(reference: np.ndarray, test: np.ndarray, sr: int,
+        n_fft: int = 2048, hop: int = 1024, mode: str = "peaq") -> NMRResult:
+    """Noise-to-Mask Ratio : compare l'énergie de l'erreur au seuil de
+    masquage calculé à partir de la référence, par bande critique (Bark).
+
+    mode="peaq"   : bruit = (|X_ref| - |X_test|)^2 (insensible à la phase, comme
+                    le modèle FFT de l'ITU-R BS.1387) ; décalage de masquage
+                    3 dB jusqu'à 12 Bark puis 0.25·z dB.
+    mode="strict" : bruit = |X_test - X_ref|^2 (différence de forme d'onde) ;
+                    décalage de Johnston 1988 : α(14.5+z) + (1-α)·5.5 dB.
+                    Borne très pessimiste (conçue pour dimensionner un codeur)."""
+    bm = band_model(sr, n_fft)
+    n_bands = bm.n_bands
+    ratios_all, disturbed, nframes, worst = [], 0, 0, -np.inf
+    band_acc = np.zeros(n_bands)
+    for c in range(reference.shape[1]):
+        X = _frames_spectrum(reference[:, c].astype(np.float64), n_fft, hop)
+        Y = _frames_spectrum(test[:, c].astype(np.float64), n_fft, hop)
+        P = np.abs(X) ** 2
+        E = (np.abs(X) - np.abs(Y)) ** 2 if mode == "peaq" else np.abs(Y - X) ** 2
+        mask = masking_threshold(P, bm, mode)
+        r = (E @ bm.B + 1e-30) / mask
+        r_db = 10 * np.log10(r)
+        ratios_all.append(r)
+        disturbed += int(np.sum(np.max(r_db, axis=1) > 1.5))
+        nframes += r.shape[0]
+        worst = max(worst, float(r_db.max()))
+        band_acc += np.mean(r, axis=0)
+
+    allr = np.concatenate(ratios_all, axis=0)
+    total = 10 * np.log10(np.mean(allr))
+    band_mean = 10 * np.log10(band_acc / reference.shape[1])
+    return NMRResult(round(float(total), 2),
+                     round(100.0 * disturbed / max(nframes, 1), 2),
+                     round(worst, 2),
+                     [round(float(v), 1) for v in band_mean])
+
+
+# --------------------------------------------------------------------------
+# Métriques classiques
+# --------------------------------------------------------------------------
+def align(reference: np.ndarray, test: np.ndarray, max_lag: int = 8192) -> tuple[np.ndarray, np.ndarray, int]:
+    """Recale `test` sur `reference` (retard d'encodeur) par intercorrélation."""
+    n = min(len(reference), len(test), 20 * 48000)
+    a = reference[:n].mean(axis=1)
+    b = test[:n].mean(axis=1)
+    corr = signal.correlate(b, a, mode="full", method="fft")
+    lags = np.arange(-n + 1, n)
+    keep = np.abs(lags) <= max_lag
+    lag = int(lags[keep][np.argmax(corr[keep])])
+    if lag > 0:
+        test = test[lag:]
+    elif lag < 0:
+        reference = reference[-lag:]
+    m = min(len(reference), len(test))
+    return reference[:m], test[:m], lag
+
+
+def snr_db(ref, test) -> float:
+    noise = np.sum((test - ref) ** 2)
+    return float("inf") if noise == 0 else float(10 * np.log10(np.sum(ref ** 2) / noise))
+
+
+def segmental_snr_db(ref, test, sr, frame_ms=20.0) -> float:
+    n = int(sr * frame_ms / 1000)
+    k = len(ref) // n
+    r = ref[: k * n].reshape(k, n, -1)
+    e = (test[: k * n] - ref[: k * n]).reshape(k, n, -1)
+    ps, pn = np.sum(r ** 2, axis=(1, 2)), np.sum(e ** 2, axis=(1, 2))
+    active = ps > 1e-6 * n  # ignore les silences (< -60 dBFS)
+    seg = 10 * np.log10((ps[active] + 1e-20) / (pn[active] + 1e-20))
+    return float(np.mean(np.clip(seg, -10, 35))) if seg.size else float("nan")
+
+
+def log_spectral_distance_db(ref, test, sr, n_fft=2048) -> float:
+    _, _, R = signal.stft(ref.mean(axis=1), sr, nperseg=n_fft)
+    _, _, T = signal.stft(test.mean(axis=1), sr, nperseg=n_fft)
+    pr, pt = np.abs(R) ** 2 + 1e-12, np.abs(T) ** 2 + 1e-12
+    active = pr.sum(axis=0) > 1e-8
+    d = (10 * np.log10(pr[:, active]) - 10 * np.log10(pt[:, active])) ** 2
+    return float(np.mean(np.sqrt(np.mean(d, axis=0))))
+
+
+def energy_above_db(x, sr, f0) -> float:
+    """Part d'énergie au-dessus de f0 (dB relatifs à l'énergie totale)."""
+    X = np.abs(np.fft.rfft(x.mean(axis=1))) ** 2
+    f = np.fft.rfftfreq(len(x), 1 / sr)
+    return float(10 * np.log10(X[f >= f0].sum() / X.sum() + 1e-20))
+
+
+# --------------------------------------------------------------------------
+# Rapport
+# --------------------------------------------------------------------------
+@dataclass
+class Report:
+    source: str
+    output: str
+    profile: str
+    cutoff_hz: float | None
+    sample_rate: int
+    channels: int
+    duration_s: float
+    size_in_bytes: int
+    size_out_bytes: int
+    ratio: float
+    reduction_pct: float
+    bitrate_in_kbps: float
+    bitrate_out_kbps: float
+    lag_samples: int
+    snr_db: float
+    segmental_snr_db: float
+    lsd_db: float
+    energy_removed_above_cutoff_db: float | None
+    nmr: NMRResult
+    nmr_strict: NMRResult
+    verdict: str
+    extra: dict = field(default_factory=dict)  # paramètres choisis (débit auto, lissage)
+
+    def to_dict(self):
+        return asdict(self)
+
+
+def verdict_from(n: NMRResult) -> str:
+    if n.total_nmr_db < -10 and n.disturbed_frames_pct < 1:
+        return "quasi indétectable (bruit nettement sous le seuil de masquage)"
+    if n.total_nmr_db < -6 and n.disturbed_frames_pct < 5:
+        return "très probablement transparent ; confirmer par un test ABX"
+    if n.total_nmr_db < 0:
+        return "artefacts possibles sur passages critiques ; test ABX recommandé"
+    return "dégradation probablement audible"
+
+
+def quick_nmr(ref: np.ndarray, sr: int, out: str) -> NMRResult:
+    """NMR (modèle PEAQ) d'un fichier encodé par rapport à une référence déjà décodée."""
+    tst, _ = decode(out, sample_rate=sr, channels=ref.shape[1])
+    ref_a, tst_a, _ = align(ref, tst)
+    return nmr(ref_a, tst_a, sr, mode="peaq")
+
+
+def measure(src: str, out: str, profile: str = "?", cutoff: float | None = None,
+            ref: np.ndarray | None = None, extra: dict | None = None) -> Report:
+    if ref is None:
+        ref, sr = decode(src)
+    else:
+        sr = probe(src)["sample_rate"]
+    tst, _ = decode(out, sample_rate=sr, channels=ref.shape[1])
+    ref_a, tst_a, lag = align(ref, tst)
+    n = nmr(ref_a, tst_a, sr, mode="peaq")
+    n_strict = nmr(ref_a, tst_a, sr, mode="strict")
+    dur = len(ref) / sr
+    s_in, s_out = os.path.getsize(src), os.path.getsize(out)
+    return Report(
+        source=src, output=out, profile=profile, cutoff_hz=cutoff,
+        sample_rate=sr, channels=ref.shape[1], duration_s=round(dur, 2),
+        size_in_bytes=s_in, size_out_bytes=s_out,
+        ratio=round(s_in / s_out, 2), reduction_pct=round(100 * (1 - s_out / s_in), 1),
+        bitrate_in_kbps=round(8 * s_in / dur / 1000, 1),
+        bitrate_out_kbps=round(8 * s_out / dur / 1000, 1),
+        lag_samples=lag,
+        snr_db=round(snr_db(ref_a, tst_a), 2),
+        segmental_snr_db=round(segmental_snr_db(ref_a, tst_a, sr), 2),
+        lsd_db=round(log_spectral_distance_db(ref_a, tst_a, sr), 2),
+        energy_removed_above_cutoff_db=(round(energy_above_db(ref, sr, cutoff), 1)
+                                        if cutoff and cutoff < sr / 2 else None),
+        nmr=n, nmr_strict=n_strict, verdict=verdict_from(n),
+        extra=extra or {},
+    )
+
+
+def compress(src: str, out: str, profile: str = "transparent",
+             cutoff: float | None | str = "auto", evaluate: bool = True,
+             progress=lambda msg: None, lissage: bool = False,
+             lissage_opts: dict | None = None, cible_nmr: float = -10.0,
+             max_perturbe_pct: float = 1.0) -> Report | None:
+    """Pipeline complet : décodage -> passe-bas -> [lissage] -> encodage -> mesure.
+
+    profile="auto" : recherche le plus petit débit dont le NMR total reste
+    sous `cible_nmr` avec moins de `max_perturbe_pct` % de trames perturbées."""
+    if profile not in PROFILES and profile != "auto":
+        raise ValueError(f"Profil inconnu : {profile} (choix : {', '.join(PROFILES)}, auto)")
+    if cutoff == "auto":
+        cutoff = PROFILES.get(profile, {}).get("cutoff")
+    progress(f"Décodage de {os.path.basename(src)}")
+    ref, sr = decode(src)
+    x = ref
+    if cutoff and cutoff + 1000 < sr / 2:
+        progress(f"Passe-bas {cutoff:.0f} Hz")
+        x = lowpass(x, sr, cutoff)
+    else:
+        cutoff = None
+    extra = {}
+    if lissage:
+        from .lissage import lisser
+        progress("Fusion / lissage des fréquences")
+        x, st = lisser(x, sr, **(lissage_opts or {}))
+        extra["lissage"] = st.to_dict()
+    opts = None
+    if profile == "auto":
+        from .auto import search_bitrate
+        ext = os.path.splitext(out)[1].lower()
+        opts, trace = search_bitrate(ref, x, sr, ext, cible_nmr, max_perturbe_pct, progress)
+        extra["recherche_debit"] = trace
+    progress(f"Encodage -> {os.path.basename(out)}")
+    encode(x, sr, out, "transparent" if profile == "auto" else profile, opts=opts)
+    if not evaluate:
+        return None
+    progress("Mesure psychoacoustique")
+    return measure(src, out, profile, cutoff, ref=ref, extra=extra)
+
+
+def format_report(r: Report) -> str:
+    n = r.nmr
+    lines = [
+        f"Source            : {r.source}",
+        f"Sortie            : {r.output}  (profil {r.profile}, coupure {r.cutoff_hz or 'aucune'})",
+        f"Format            : {r.sample_rate} Hz, {r.channels} canal(aux), {r.duration_s} s",
+        f"Taille            : {r.size_in_bytes/1e6:.2f} Mo -> {r.size_out_bytes/1e6:.2f} Mo"
+        f"  (x{r.ratio}, -{r.reduction_pct} %)",
+        f"Débit             : {r.bitrate_in_kbps} -> {r.bitrate_out_kbps} kb/s",
+        f"SNR / SNR segm.   : {r.snr_db} dB / {r.segmental_snr_db} dB",
+        f"Distance log-spec.: {r.lsd_db} dB",
+        f"NMR total         : {n.total_nmr_db} dB   (< 0 dB = bruit sous le masque)",
+        f"Trames perturbées : {n.disturbed_frames_pct} %  (NMR max bande > 1.5 dB)",
+        f"NMR strict        : {r.nmr_strict.total_nmr_db} dB, {r.nmr_strict.disturbed_frames_pct} %"
+        f" trames  (borne pessimiste, forme d'onde)",
+        f"Verdict           : {r.verdict}",
+    ]
+    if "recherche_debit" in r.extra:
+        t = r.extra["recherche_debit"]
+        lines.append(f"Débit auto        : {t['choisi']} ({len(t['essais'])} essais)")
+    if "lissage" in r.extra:
+        l = r.extra["lissage"]
+        lines.append(f"Lissage           : {l['raies_fusionnees_pct']} % raies fusionnées, "
+                     f"{l['bandes_lissees_pct']} % bandes lissées, "
+                     f"{l['bits_supprimes_moy']} bits retirés/bloc")
+    return "\n".join(lines)
