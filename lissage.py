@@ -32,9 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 
 import numpy as np
-from scipy import signal
 
-from core import _frames_spectrum, band_model, masking_threshold, hz_to_bark
+from core import _frames_spectrum, band_model, hann, hz_to_bark, masking_threshold
 
 N_FFT = 2048
 BLOC = 4096  # doit correspondre à la taille de bloc FLAC (cf. encode)
@@ -70,7 +69,7 @@ def _istft(X, w, hop, length_pad, n):
 def _spectral(x, sr, marge_db, fusion, lissage_bark):
     """Fusion + lissage sur un canal. Renvoie (signal, nb raies fusionnées,
     nb raies totales, nb bandes lissées, nb bandes éligibles)."""
-    w = np.sqrt(signal.get_window("hann", N_FFT))  # racine de Hann : w² somme à 1 à 50 %
+    w = np.sqrt(hann(N_FFT))  # racine de Hann : w² somme à 1 à 50 %
     hop = N_FFT // 2
     X, Lp = _stft(x.astype(np.float64), w, hop)
     norm = 2.0 / (N_FFT * np.sum(w ** 2))

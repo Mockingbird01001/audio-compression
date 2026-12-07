@@ -115,7 +115,7 @@ demande une confirmation.
 
 | Fonction (`core.py`) | Rôle |
 |---|---|
-| `probe(path)` | fréquence, canaux, durée, codec (ffprobe) |
+| `probe(path)` | fréquence, canaux, durée, codec (ffmpeg seul) |
 | `decode(path, sr, ch)` | tout format → `np.ndarray float32 [n, ch]` |
 | `design_lowpass / lowpass` | filtre RIF à phase linéaire, 100 dB de réjection, retard compensé |
 | `encode(x, sr, out, profile)` | format choisi par l'extension de `out` |
