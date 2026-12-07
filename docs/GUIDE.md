@@ -12,7 +12,7 @@ Voir aussi : [ligne de commande](CLI.md) · [limites et dépannage](DEPANNAGE.md
 | Archive presque sans perte, beaucoup plus petite que FLAC | `-f flac --reduction-bits` |
 | Compatibilité maximale (autoradio, vieux baladeurs) | `-f mp3 -p transparent` (LAME V0) |
 | Écosystème Apple | `-f m4a -p transparent` |
-| Archivage, aucune perte acceptée (source 16 bits) | `-f flac` (−40 à −65 % selon le contenu) |
+| Archivage, aucune perte acceptée (source jusqu'à 24 bits) | `-f flac` (−40 à −65 % selon le contenu) |
 | Conserver un WAV (ex. pour un logiciel exigeant du PCM) | `-f wav -c none` (aucun gain de taille) |
 
 ### Profils
