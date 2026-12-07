@@ -10,15 +10,14 @@ from __future__ import annotations
 
 __version__ = "3.2.0"
 
-import json
 import math
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, asdict, field
 
 import numpy as np
-from scipy import signal
 
 # --------------------------------------------------------------------------
 # Profils d'encodage
@@ -91,34 +90,43 @@ _RUN = {"creationflags": 0x08000000} if os.name == "nt" else {}  # CREATE_NO_WIN
 
 
 def _require_ffmpeg() -> None:
-    for tool in ("ffmpeg", "ffprobe"):
-        if shutil.which(tool) is None:
-            raise AudioError(f"'{tool}' est introuvable : installez ffmpeg.")
+    if shutil.which("ffmpeg") is None:
+        raise AudioError("'ffmpeg' est introuvable : installez ffmpeg.")
 
 
 # --------------------------------------------------------------------------
 # Entrées / sorties
 # --------------------------------------------------------------------------
 def probe(path: str) -> dict:
-    """Renvoie sample_rate, channels, duration, codec et bit_rate du 1er flux audio."""
+    """Renvoie sample_rate, channels, duration, codec et bit_rate du 1er flux audio.
+
+    Utilise ffmpeg seul (sans ffprobe) : fréquence et nombre de canaux sont lus
+    dans l'en-tête WAV d'un court extrait décodé, donc exacts ; codec, durée et
+    débit viennent de la description du fichier affichée par ffmpeg."""
     _require_ffmpeg()
-    cmd = ["ffprobe", "-v", "error", "-select_streams", "a:0",
-           "-show_entries", "stream=sample_rate,channels,codec_name,bit_rate:format=duration,bit_rate",
-           "-of", "json", path]
-    res = subprocess.run(cmd, capture_output=True, text=True, **_RUN)
-    if res.returncode != 0:
-        raise AudioError(f"Lecture impossible de {path} : {res.stderr.strip()}")
-    info = json.loads(res.stdout)
-    if not info.get("streams"):
-        raise AudioError(f"Aucun flux audio dans {path}")
-    st, fmt = info["streams"][0], info.get("format", {})
-    br = st.get("bit_rate") or fmt.get("bit_rate")
+    cmd = ["ffmpeg", "-hide_banner", "-i", path, "-map", "0:a:0", "-t", "0.05",
+           "-f", "wav", "-acodec", "pcm_s16le", "pipe:1"]
+    res = subprocess.run(cmd, capture_output=True, **_RUN)
+    err = res.stderr.decode(errors="replace")
+    head = res.stdout
+    if res.returncode != 0 or len(head) < 28 or head[:4] != b"RIFF":
+        if "matches no streams" in err or "does not contain any stream" in err:
+            raise AudioError(f"Aucun flux audio dans {path}")
+        lines = [l for l in err.strip().splitlines() if l.strip()]
+        raise AudioError(f"Lecture impossible de {path} : {lines[-1] if lines else 'ffmpeg a échoué'}")
+    channels = int.from_bytes(head[22:24], "little")
+    sample_rate = int.from_bytes(head[24:28], "little")
+    m_audio = re.search(r"Stream #\S+.*?: Audio: ([^,\s]+).*?(?:, (\d+) kb/s)?\s*$", err, re.M)
+    m_dur = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    m_br = re.search(r"Duration: .*?bitrate: (\d+) kb/s", err)
+    br = (m_audio and m_audio.group(2)) or (m_br and m_br.group(1))
     return {
-        "sample_rate": int(st["sample_rate"]),
-        "channels": int(st["channels"]),
-        "codec": st.get("codec_name"),
-        "duration": float(fmt.get("duration", 0.0)),
-        "bit_rate": int(br) if br and br != "N/A" else None,
+        "sample_rate": sample_rate,
+        "channels": channels,
+        "codec": m_audio.group(1) if m_audio else None,
+        "duration": (int(m_dur.group(1)) * 3600 + int(m_dur.group(2)) * 60 + float(m_dur.group(3))
+                     if m_dur else 0.0),
+        "bit_rate": int(br) * 1000 if br else None,
     }
 
 
@@ -168,6 +176,72 @@ def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
 
 
 # --------------------------------------------------------------------------
+# Traitement du signal en NumPy pur (remplace scipy.signal, mêmes formules)
+# --------------------------------------------------------------------------
+def hann(n: int) -> np.ndarray:
+    """Fenêtre de Hann périodique (équivalent de scipy.signal.get_window("hann", n))."""
+    return 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n) / n)
+
+
+def kaiserord(ripple_db: float, width: float) -> tuple[int, float]:
+    """Nombre de coefficients et beta d'un filtre de Kaiser (formules de Kaiser,
+    comme scipy.signal.kaiserord) ; `width` est normalisée par Nyquist."""
+    a = abs(ripple_db)
+    if a > 50:
+        beta = 0.1102 * (a - 8.7)
+    elif a > 21:
+        beta = 0.5842 * (a - 21) ** 0.4 + 0.07886 * (a - 21)
+    else:
+        beta = 0.0
+    numtaps = (a - 7.95) / 2.285 / (np.pi * width) + 1
+    return int(math.ceil(numtaps)), beta
+
+
+def firwin_lowpass(numtaps: int, cutoff: float, beta: float, fs: float) -> np.ndarray:
+    """Passe-bas RIF par fenêtrage de Kaiser, gain unitaire en continu
+    (comme scipy.signal.firwin(..., window=("kaiser", beta)))."""
+    c = cutoff / (fs / 2.0)
+    m = np.arange(numtaps) - (numtaps - 1) / 2.0
+    h = c * np.sinc(c * m) * np.kaiser(numtaps, beta)
+    return h / h.sum()
+
+
+def convolve_same(x: np.ndarray, h: np.ndarray) -> np.ndarray:
+    """Convolution de chaque canal de x [n, ch] par h, recentrée (mode « same »),
+    par blocs FFT avec recouvrement-addition (mémoire bornée)."""
+    n, taps = len(x), len(h)
+    nfft = 1 << int(math.ceil(math.log2(max(4 * taps, 1 << 16))))
+    step = nfft - taps + 1
+    H = np.fft.rfft(h, nfft)[:, None]
+    out = np.zeros((n + taps - 1, x.shape[1]))
+    for s in range(0, n, step):
+        y = np.fft.irfft(np.fft.rfft(x[s:s + step], nfft, axis=0) * H, nfft, axis=0)
+        e = min(s + nfft, n + taps - 1)
+        out[s:e] += y[:e - s]
+    start = (taps - 1) // 2
+    return out[start:start + n]
+
+
+def correlate_full(b: np.ndarray, a: np.ndarray) -> np.ndarray:
+    """Intercorrélation complète de deux signaux 1-D (comme scipy.signal.correlate(b, a))."""
+    m = len(b) + len(a) - 1
+    nfft = 1 << int(math.ceil(math.log2(m)))
+    return np.fft.irfft(np.fft.rfft(b, nfft) * np.fft.rfft(a[::-1], nfft), nfft)[:m]
+
+
+def stft_spectrum(x: np.ndarray, nperseg: int) -> np.ndarray:
+    """Spectre court terme [bins, trames], mêmes conventions que scipy.signal.stft
+    par défaut : Hann, recouvrement 50 %, bords complétés de zéros, échelle « spectrum »."""
+    w = hann(nperseg)
+    step = nperseg - nperseg // 2
+    x = np.concatenate([np.zeros(nperseg // 2), x, np.zeros(nperseg // 2)])
+    x = np.concatenate([x, np.zeros((-(len(x) - nperseg) % step) % nperseg)])
+    idx = np.arange(0, len(x) - nperseg + 1, step)
+    frames = np.lib.stride_tricks.sliding_window_view(x, nperseg)[idx] * w
+    return (np.fft.rfft(frames, axis=1) / w.sum()).T
+
+
+# --------------------------------------------------------------------------
 # Pré-filtrage : passe-bas FIR à phase linéaire (fenêtre de Kaiser)
 # --------------------------------------------------------------------------
 def design_lowpass(sr: int, cutoff: float, transition: float = 1000.0,
@@ -177,16 +251,16 @@ def design_lowpass(sr: int, cutoff: float, transition: float = 1000.0,
     nyq = sr / 2.0
     if cutoff + transition >= nyq:
         raise ValueError("cutoff + transition doit rester sous la fréquence de Nyquist")
-    numtaps, beta = signal.kaiserord(attenuation_db, transition / nyq)
+    numtaps, beta = kaiserord(attenuation_db, transition / nyq)
     numtaps |= 1  # nombre impair -> retard entier (numtaps-1)/2
     # le point -6 dB est placé au milieu de la bande de transition
-    return signal.firwin(numtaps, cutoff + transition / 2.0, window=("kaiser", beta), fs=sr)
+    return firwin_lowpass(numtaps, cutoff + transition / 2.0, beta, sr)
 
 
 def lowpass(x: np.ndarray, sr: int, cutoff: float, transition: float = 1000.0) -> np.ndarray:
     """Applique le passe-bas sans retard (compensation du retard de groupe)."""
     h = design_lowpass(sr, cutoff, transition)
-    y = signal.oaconvolve(x, h[:, None], mode="same", axes=0)
+    y = convolve_same(x, h)
     return y.astype(np.float32)
 
 
@@ -215,7 +289,7 @@ def _spl_to_power(db):
 def _frames_spectrum(x_mono: np.ndarray, n_fft: int, hop: int) -> np.ndarray:
     """Spectre complexe one-sided normalisé (Parseval) : [frames, bins] ;
     |X|^2 donne directement la puissance moyenne par bin."""
-    w = signal.get_window("hann", n_fft)
+    w = hann(n_fft)
     n = len(x_mono)
     if n < n_fft:
         x_mono = np.pad(x_mono, (0, n_fft - n))
@@ -338,7 +412,7 @@ def align(reference: np.ndarray, test: np.ndarray, max_lag: int = 8192) -> tuple
     n = min(len(reference), len(test), 20 * 48000)
     a = reference[:n].mean(axis=1)
     b = test[:n].mean(axis=1)
-    corr = signal.correlate(b, a, mode="full", method="fft")
+    corr = correlate_full(b, a)
     lags = np.arange(-n + 1, n)
     keep = np.abs(lags) <= max_lag
     lag = int(lags[keep][np.argmax(corr[keep])])
@@ -367,8 +441,8 @@ def segmental_snr_db(ref, test, sr, frame_ms=20.0) -> float:
 
 
 def log_spectral_distance_db(ref, test, sr, n_fft=2048) -> float:
-    _, _, R = signal.stft(ref.mean(axis=1), sr, nperseg=n_fft)
-    _, _, T = signal.stft(test.mean(axis=1), sr, nperseg=n_fft)
+    R = stft_spectrum(ref.mean(axis=1), n_fft)
+    T = stft_spectrum(test.mean(axis=1), n_fft)
     pr, pt = np.abs(R) ** 2 + 1e-12, np.abs(T) ** 2 + 1e-12
     active = pr.sum(axis=0) > 1e-8
     d = (10 * np.log10(pr[:, active]) - 10 * np.log10(pt[:, active])) ** 2

@@ -63,7 +63,7 @@ sudo apt install ffmpeg
 brew install ffmpeg
 # Windows : https://ffmpeg.org/download.html (ajouter ffmpeg au PATH)
 
-pip install -r requirements.txt    # numpy, scipy, PySide6 (interface graphique)
+pip install -r requirements.txt    # numpy, PySide6 (interface graphique)
 ```
 
 ## Utilisation rapide
