@@ -57,9 +57,15 @@ FORMATS = {
     ".m4a": ("aac", "aac", "ipod"),
     ".aac": ("aac", "aac", "adts"),
     ".ogg": ("ogg", "libvorbis", "ogg"),
+    ".oga": ("ogg", "libvorbis", "ogg"),
     ".flac": ("flac", "flac", "flac"),
     ".wav": ("wav", "pcm_s16le", "wav"),
+    ".aif": ("aiff", "pcm_s16be", "aiff"),
+    ".aiff": ("aiff", "pcm_s16be", "aiff"),
 }
+
+# familles sans perte : pas de débit à choisir
+LOSSLESS = {"flac", "wav", "aiff"}
 
 AUDIO_EXTENSIONS = {
     ".wav", ".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac",
@@ -69,6 +75,15 @@ AUDIO_EXTENSIONS = {
 
 class AudioError(RuntimeError):
     pass
+
+
+def same_format_ext(src: str) -> str:
+    """Extension de sortie qui garde le format du fichier d'origine."""
+    ext = os.path.splitext(src)[1].lower()
+    if ext not in FORMATS:
+        raise AudioError(f"impossible de garder le format {ext or '(sans extension)'} : "
+                         "choisissez Opus, MP3, AAC ou FLAC")
+    return ext
 
 
 def _require_ffmpeg() -> None:
@@ -129,7 +144,7 @@ def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
     family, codec, container = FORMATS[ext]
     if opts is None:
         opts = PROFILES.get(profile, PROFILES["transparent"]).get(family, [])
-    if family == "wav":
+    if family in ("wav", "aiff"):
         opts = []
     elif family == "flac":
         # s16 : conserve les bits nuls produits par le module de lissage ;

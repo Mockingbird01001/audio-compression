@@ -1,34 +1,41 @@
 """
 Interface graphique d'audiocomp (Qt / PySide6).
 
-Un seul écran : on dépose ses fichiers, on choisit le format, on compresse.
-Chaque fichier affiche son pourcentage d'avancement ; à la fin, une fenêtre
-donne le ratio de compression, la similarité avec l'original et le bruit.
+Deux zones : à gauche les fichiers (dépôt, liste, avancement), à droite un
+panneau fixe avec tous les réglages et le bouton Compresser. À la fin, une
+fenêtre dans le même style donne, pour chaque fichier, les tailles, le ratio,
+la similarité avec l'original et le bruit.
 """
 from __future__ import annotations
 
 import os
 import sys
 
-from PySide6.QtCore import QObject, QThread, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QPalette
+from PySide6.QtCore import QObject, QPointF, QThread, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import (
+    QColor, QDesktopServices, QFont, QFontDatabase, QFontMetrics, QPainter, QPalette, QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout,
-    QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
+    QApplication, QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QGridLayout,
+    QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from core import AUDIO_EXTENSIONS, AudioError, __version__, compress
+from core import (
+    AUDIO_EXTENSIONS, FORMATS, LOSSLESS, AudioError, __version__, compress, same_format_ext,
+)
 
-# (clé, libellé de la pastille, phrase d'aide)
+# (clé, libellé, phrase d'aide)
 FORMATS_UI = [
-    ("opus", "Opus", "Le plus compact. Lu par les navigateurs, Android, VLC…"),
+    ("origine", "Origine", "Même format et même extension que chaque fichier d'origine."),
+    ("opus", "Opus", "Le plus compact. Lu par les navigateurs, Android et VLC."),
     ("mp3", "MP3", "Compatible avec tous les lecteurs."),
     ("m4a", "AAC", "Format des appareils Apple."),
     ("flac", "FLAC", "Sans perte : identique à l'original, gain plus modeste."),
 ]
 PROFILES_UI = [
-    ("auto", "Auto", "Le plus petit débit dont la différence reste inaudible (plus lent)."),
+    ("auto", "Auto", "Le plus petit débit qui reste inaudible (plus lent)."),
     ("transparent", "Maximale", "Débit fixe élevé, marge de sécurité maximale."),
     ("equilibre", "Équilibrée", "Débit moyen, coupure à 18 kHz."),
     ("compact", "Compacte", "Débit réduit, coupure à 16 kHz."),
@@ -36,14 +43,15 @@ PROFILES_UI = [
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
-# Charte inspirée de nonote.fr, version sobre : papier, encre, une touche d'orange.
+# Blanc, encre graphite, un seul accent bleu.
 C = {
-    "ink": "#1c1c1c", "paper": "#f5f4f0", "surface": "#ffffff", "line": "#e0dfdb",
-    "brand": "#ff5623", "brand_contrast": "#cc441c", "brand_text": "#c2421a",
-    "muted": "#6a6a6a", "muted_light": "#a3a3a0", "green_text": "#237a57",
-    "tint": "#fff1eb", "control": "#b9b8b3",
+    "ink": "#15171c", "paper": "#ffffff", "side": "#f8f9fa", "surface": "#ffffff",
+    "line": "#e7e8eb", "track": "#eff0f3", "control": "#cfd2d7",
+    "muted": "#6b7079", "faint": "#a4a8b0",
+    "accent": "#2f55d4", "accent_hover": "#2546b5", "accent_tint": "#f3f6fe",
+    "ok": "#1f7a4d", "err": "#b4382a", "ink_hover": "#2c3039", "disabled": "#c9ccd2",
 }
-SANS, SERIF = "Space Grotesk", "Instrument Serif"
+SANS = "Space Grotesk"
 
 
 def _asset(name):
@@ -55,91 +63,93 @@ QMainWindow, QWidget#central, QDialog {{ background: {paper}; }}
 QWidget {{ color: {ink}; font-family: "{sans}"; font-size: 10pt; }}
 QToolTip {{ background: {ink}; color: {paper}; border: none; padding: 6px 9px; }}
 
-QLabel#brand {{ font-size: 15pt; font-weight: 700; }}
+QLabel#brand {{ font-size: 13pt; font-weight: 600; }}
+QLabel#version, QLabel#faint {{ color: {faint}; }}
 QLabel#muted {{ color: {muted}; }}
-QLabel#title {{ font-size: 20pt; font-weight: 700; }}
+QLabel#small {{ color: {muted}; font-size: 9pt; }}
+QLabel#section {{ color: {muted}; font-size: 9pt; }}
+QLabel#bigValue {{ font-size: 26pt; font-weight: 600; }}
+QLabel#value {{ font-size: 13pt; font-weight: 600; }}
 
-QFrame#drop {{ background: {surface}; border: 2px dashed {control}; border-radius: 20px; }}
-QFrame#drop:hover, QFrame#drop[hover="true"] {{ border-color: {brand}; background: {tint}; }}
+QFrame#side {{ background: {side}; border: none; border-left: 1px solid {line}; }}
+QFrame#side QLabel {{ background: transparent; }}
+
+QFrame#drop {{ background: {paper}; border: 1px dashed {control}; border-radius: 12px; }}
+QFrame#drop[hover="true"] {{ border: 1px solid {accent}; background: {accent_tint}; }}
+QFrame#drop:disabled {{ border-color: {line}; }}
 QFrame#drop QLabel {{ background: transparent; }}
-QLabel#dropTitle {{ font-size: 14pt; font-weight: 700; }}
-QLabel#dropArrow {{ font-size: 22pt; font-weight: 700; color: {brand}; }}
+QLabel#dropTitle {{ font-size: 13pt; font-weight: 600; }}
+QLabel#dropCompact {{ color: {muted}; }}
 
-QFrame#list {{ background: {surface}; border: 1px solid {line}; border-radius: 16px; }}
+QFrame#list {{ background: {paper}; border: 1px solid {line}; border-radius: 12px; }}
 QFrame#row {{ background: transparent; border: none; border-bottom: 1px solid {line}; }}
 QFrame#row[last="true"] {{ border-bottom: none; }}
 QFrame#row QLabel {{ background: transparent; }}
-QLabel#fileName {{ font-weight: 600; }}
-QLabel#ok {{ color: {green_text}; font-weight: 600; }}
-QLabel#err {{ color: {brand_text}; font-weight: 600; }}
-QLabel#pct {{ font-weight: 700; color: {brand_text}; }}
-QToolButton#remove {{ border: none; color: {muted}; font-size: 13pt; padding: 0 4px; background: transparent; }}
+QFrame#row QLabel#icon {{ background: {track}; border-radius: 7px; }}
+QLabel#fileName {{ font-weight: 500; }}
+QLabel#ok {{ color: {ok}; font-weight: 500; }}
+QLabel#err {{ color: {err}; font-weight: 500; }}
+QLabel#errSub {{ color: {err}; font-size: 9pt; }}
+QLabel#pct {{ color: {ink}; }}
+QToolButton#remove {{ border: none; color: {faint}; font-size: 12pt; padding: 0 4px;
+                      background: transparent; }}
 QToolButton#remove:hover {{ color: {ink}; }}
 
-QPushButton {{ background: transparent; color: {ink}; border: 1.5px solid {line};
-              border-radius: 16px; padding: 6px 16px; min-height: 20px; font-weight: 600; }}
+QProgressBar {{ background: transparent; border: none; max-height: 2px; min-height: 2px;
+               color: transparent; }}
+QProgressBar::chunk {{ background: {accent}; }}
+QProgressBar#total {{ background: {line}; border-radius: 1px; max-height: 3px; min-height: 3px; }}
+QProgressBar#total::chunk {{ border-radius: 1px; }}
+
+QFrame#seg {{ background: {track}; border-radius: 9px; }}
+QFrame#seg:disabled {{ background: {side}; }}
+QPushButton#segBtn {{ background: transparent; border: none; border-radius: 7px;
+                      color: {muted}; font-weight: 500; padding: 6px 4px; min-height: 16px; }}
+QPushButton#segBtn:hover {{ color: {ink}; }}
+QPushButton#segBtn:checked {{ background: {paper}; color: {ink}; border: 1px solid {line}; }}
+QPushButton#segBtn:disabled {{ color: {faint}; }}
+QPushButton#segBtn:checked:disabled {{ background: transparent; border-color: {line}; }}
+
+QPushButton {{ background: {paper}; color: {ink}; border: 1px solid {control};
+              border-radius: 9px; padding: 8px 16px; min-height: 20px; font-weight: 500; }}
 QPushButton:hover {{ border-color: {ink}; }}
-QPushButton:disabled {{ color: {muted_light}; border-color: {line}; }}
-QPushButton#pill {{ background: {surface}; padding: 6px 18px; }}
-QPushButton#pill:checked {{ background: {ink}; color: {paper}; border-color: {ink}; }}
-QPushButton#primary {{ background: {brand_contrast}; color: #ffffff; border: none;
-                      border-radius: 18px; padding: 8px 28px; min-height: 20px; }}
-QPushButton#primary:hover {{ background: #b33a17; }}
-QPushButton#primary:disabled {{ background: #e6b5a6; }}
-QPushButton#primary[running="true"] {{ background: {ink}; }}
-QPushButton#link {{ border: none; padding: 4px 2px; color: {muted}; font-weight: 500; }}
-QPushButton#link:hover {{ color: {ink}; }}
-QToolButton#toggle {{ border: none; background: transparent; color: {ink}; font-weight: 600;
-                     padding: 4px 0; }}
+QPushButton:disabled {{ color: {faint}; border-color: {line}; }}
+QPushButton#primary {{ background: {ink}; color: #ffffff; border: none; font-weight: 600; }}
+QPushButton#primary:hover {{ background: {ink_hover}; }}
+QPushButton#primary:disabled {{ background: {disabled}; color: #ffffff; }}
+QPushButton#primary[running="true"] {{ background: {paper}; color: {ink};
+                                       border: 1px solid {control}; }}
+QPushButton#primary[running="true"]:hover {{ border-color: {ink}; }}
+QPushButton#link {{ background: transparent; border: none; padding: 2px 0; min-height: 0;
+                    color: {accent}; font-weight: 500; }}
+QPushButton#link:hover {{ color: {accent_hover}; }}
+QPushButton#link:disabled {{ color: {faint}; }}
+QPushButton#quiet {{ background: transparent; border: none; padding: 2px 0; min-height: 0;
+                     color: {muted}; font-weight: 500; }}
+QPushButton#quiet:hover {{ color: {ink}; }}
 
-QFrame#advanced {{ background: {surface}; border: 1px solid {line}; border-radius: 16px; }}
-QFrame#advanced QLabel {{ background: transparent; }}
-QCheckBox {{ spacing: 10px; background: transparent; }}
-QCheckBox:disabled {{ color: {muted_light}; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border: 1.5px solid {control};
-    border-radius: 6px; background: {surface}; }}
+QCheckBox {{ spacing: 9px; background: transparent; padding: 2px 0; }}
+QCheckBox:disabled {{ color: {faint}; }}
+QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {control};
+    border-radius: 4px; background: {paper}; }}
 QCheckBox::indicator:hover {{ border-color: {ink}; }}
-QCheckBox::indicator:checked {{ background: {brand_contrast}; border-color: {brand_contrast};
+QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent};
     image: url({check}); }}
-QCheckBox::indicator:disabled {{ background: {paper}; border-color: {line}; }}
-
-QProgressBar {{ background: {line}; border: none; border-radius: 3px; max-height: 6px;
-    min-height: 6px; color: transparent; }}
-QProgressBar::chunk {{ background: {brand}; border-radius: 3px; }}
+QCheckBox::indicator:disabled {{ background: {side}; border-color: {line}; }}
 
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px; }}
 QScrollBar::handle:vertical {{ background: {line}; border-radius: 3px; min-height: 30px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
-
-QFrame#metric {{ background: {surface}; border: 1px solid {line}; border-radius: 16px; }}
-QFrame#metric QLabel {{ background: transparent; }}
-QLabel#metricValue {{ font-size: 24pt; font-weight: 700; }}
-QLabel#metricValueAccent {{ font-size: 24pt; font-weight: 700; color: {brand_text}; }}
-QLabel#metricName {{ font-size: 8pt; font-weight: 600; color: {muted}; }}
 """.format(sans=SANS, check=_asset("check.svg"), **C)
-
-
-def serif(text, color=C["brand_text"], size_pt=None):
-    """Mot d'accent en Instrument Serif italique."""
-    size = f" font-size:{size_pt}pt;" if size_pt else ""
-    return (f'<span style="font-family:\'{SERIF}\'; font-style:italic; font-weight:400;{size} '
-            f'color:{color};">{text}</span>')
-
-
-def caps(text, object_name="metricName"):
-    """Petite étiquette en capitales espacées."""
-    lb = QLabel(text.upper(), objectName=object_name)
-    f = lb.font()
-    f.setLetterSpacing(QFont.AbsoluteSpacing, 2.0)
-    lb.setFont(f)
-    return lb
 
 
 def apply_theme(app):
     """Palette complète, indépendante du thème du système (clair ou sombre)."""
-    for f in ("SpaceGrotesk.ttf", "InstrumentSerif-Italic.ttf"):
+    # graisses statiques (400, 500, 600) tirées de la police variable : Qt les
+    # associe correctement aux font-weight de la feuille de style
+    for f in ("SpaceGrotesk-Regular.ttf", "SpaceGrotesk-Medium.ttf", "SpaceGrotesk-SemiBold.ttf"):
         QFontDatabase.addApplicationFont(os.path.join(ASSETS, "fonts", f))
     try:
         app.styleHints().setColorScheme(Qt.ColorScheme.Light)
@@ -149,21 +159,51 @@ def apply_theme(app):
     pal = QPalette()
     roles = {
         QPalette.Window: C["paper"], QPalette.WindowText: C["ink"], QPalette.Base: C["surface"],
-        QPalette.AlternateBase: C["paper"], QPalette.Text: C["ink"], QPalette.Button: C["surface"],
+        QPalette.AlternateBase: C["side"], QPalette.Text: C["ink"], QPalette.Button: C["paper"],
         QPalette.ButtonText: C["ink"], QPalette.BrightText: "#ffffff",
-        QPalette.Highlight: C["brand_contrast"], QPalette.HighlightedText: "#ffffff",
+        QPalette.Highlight: C["accent"], QPalette.HighlightedText: "#ffffff",
         QPalette.ToolTipBase: C["ink"], QPalette.ToolTipText: C["paper"],
-        QPalette.PlaceholderText: C["muted"], QPalette.Link: C["brand_text"],
-        QPalette.Light: C["surface"], QPalette.Midlight: C["paper"], QPalette.Mid: C["line"],
-        QPalette.Dark: C["control"], QPalette.Shadow: C["muted_light"],
+        QPalette.PlaceholderText: C["muted"], QPalette.Link: C["accent"],
+        QPalette.Light: C["paper"], QPalette.Midlight: C["side"], QPalette.Mid: C["line"],
+        QPalette.Dark: C["control"], QPalette.Shadow: C["faint"],
     }
     for role, col in roles.items():
         pal.setColor(role, QColor(col))
     for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
-        pal.setColor(QPalette.Disabled, role, QColor(C["muted_light"]))
+        pal.setColor(QPalette.Disabled, role, QColor(C["faint"]))
     app.setPalette(pal)
     app.setFont(QFont(SANS, 10))
     app.setStyleSheet(STYLE)
+
+
+def wave_pixmap(color: str, size: int, ratio: float = 2.0) -> QPixmap:
+    """Petite icône de forme d'onde (cinq barres arrondies)."""
+    pm = QPixmap(int(size * ratio), int(size * ratio))
+    pm.setDevicePixelRatio(ratio)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    pen = QPen(QColor(color), max(1.4, size / 15))
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    u = size / 24
+    for x, h in ((4, 2), (8, 5), (12, 8), (16, 4), (20, 1)):
+        p.drawLine(QPointF(x * u, (12 - h) * u), QPointF(x * u, (12 + h) * u))
+    p.end()
+    return pm
+
+
+def label(text="", name=None, wrap=False):
+    lb = QLabel(text)
+    if name:
+        lb.setObjectName(name)
+    lb.setWordWrap(wrap)
+    return lb
+
+
+def repolish(w):
+    w.style().unpolish(w)
+    w.style().polish(w)
 
 
 # --------------------------------------------------------------------------
@@ -201,12 +241,27 @@ def expand_paths(paths):
 
 
 def output_path(src: str, fmt: str, outdir: str | None) -> str:
+    """Chemin de sortie. fmt="origine" garde l'extension du fichier source ;
+    si la sortie tomberait sur la source, elle devient « nom.compressed.ext »."""
     d = outdir or os.path.dirname(os.path.abspath(src))
-    base = os.path.splitext(os.path.basename(src))[0]
-    out = os.path.join(d, f"{base}.{fmt}")
+    base, src_ext = os.path.splitext(os.path.basename(src))
+    ext = same_format_ext(src) if fmt == "origine" else "." + fmt
+    out = os.path.join(d, f"{base}{ext}")
     if os.path.abspath(out) == os.path.abspath(src):
-        out = os.path.join(d, f"{base}.compressed.{fmt}")
+        out = os.path.join(d, f"{base}.compressed{ext}")
     return out
+
+
+def job_settings(src: str, s: dict) -> tuple[str, dict]:
+    """Profil et options de traitement effectifs pour un fichier donné."""
+    ext = os.path.splitext(output_path(src, s["format"], s["outdir"]))[1].lower()
+    family = FORMATS[ext][0]
+    profile = "transparent" if family in LOSSLESS else s["profile"]
+    lopts = dict(s["lissage_opts"])
+    if family != "flac":  # la réduction de bits ne fait gagner qu'en FLAC
+        lopts["bits"] = False
+    on = lopts["fusion"] or lopts["bits"] or lopts["lissage_bark"] is not None
+    return profile, {"lissage": on, "lissage_opts": lopts}
 
 
 # --------------------------------------------------------------------------
@@ -235,11 +290,11 @@ class Worker(QObject):
             self.started.emit(row)
             try:
                 out = output_path(src, s["format"], s["outdir"])
+                profile, extra = job_settings(src, s)
                 os.makedirs(os.path.dirname(out), exist_ok=True)
-                rep = compress(src, out, s["profile"],
+                rep = compress(src, out, profile,
                                progress=lambda m, r=row: self.step.emit(r, m),
-                               fraction=lambda f, r=row: self.pct.emit(r, f),
-                               lissage=s["lissage_on"], lissage_opts=s["lissage_opts"])
+                               fraction=lambda f, r=row: self.pct.emit(r, f), **extra)
                 self.done.emit(row, rep)
             except (AudioError, ValueError, OSError) as e:
                 self.failed.emit(row, str(e))
@@ -249,26 +304,27 @@ class Worker(QObject):
 
 
 # --------------------------------------------------------------------------
-class PillGroup(QWidget):
-    """Choix exclusif présenté en pastilles."""
+class PillGroup(QFrame):
+    """Choix exclusif présenté en contrôle segmenté (une ou plusieurs lignes)."""
     changed = Signal(str)
 
-    def __init__(self, options, value):
-        super().__init__()
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(8)
+    def __init__(self, options, value, columns=None):
+        super().__init__(objectName="seg")
+        grid = QGridLayout(self)
+        grid.setContentsMargins(3, 3, 3, 3)
+        grid.setSpacing(2)
+        cols = columns or len(options)
         self.group = QButtonGroup(self)
         self.buttons = {}
-        for key, text, *_ in options:
-            b = QPushButton(text, objectName="pill")
+        for i, (key, text, *_) in enumerate(options):
+            b = QPushButton(text, objectName="segBtn")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
             self.group.addButton(b)
             self.buttons[key] = b
-            lay.addWidget(b)
-        lay.addStretch(1)
+            grid.addWidget(b, i // cols, i % cols)
         self.set_value(value)
 
     def value(self):
@@ -287,39 +343,69 @@ class DropZone(QFrame):
         self.setCursor(Qt.PointingHandCursor)
         lay = QVBoxLayout(self)
         lay.setAlignment(Qt.AlignCenter)
-        lay.setSpacing(2)
-        self.arrow = QLabel("↓", objectName="dropArrow")
-        self.title = QLabel("", objectName="dropTitle")
-        self.sub = QLabel("ou cliquez pour parcourir", objectName="muted")
-        for w in (self.arrow, self.title, self.sub):
+        lay.setSpacing(4)
+        self.icon = QLabel()
+        self.icon.setPixmap(wave_pixmap(C["muted"], 44))
+        self.title = label("Déposez vos fichiers audio", "dropTitle")
+        self.sub = label(f'ou <span style="color:{C["accent"]}">parcourez votre ordinateur</span>',
+                         "muted")
+        self.formats = label("WAV · MP3 · FLAC · OGG · Opus · M4A · AIFF · vidéos", "faint")
+        self.compact_text = label("+   Ajouter des fichiers", "dropCompact")
+        for w in (self.icon, self.title, self.sub, self.formats, self.compact_text):
             w.setAlignment(Qt.AlignCenter)
             lay.addWidget(w)
+        lay.insertSpacing(1, 8)
+        lay.insertSpacing(5, 6)
         self.set_compact(False)
 
     def set_compact(self, compact: bool):
         """Grande zone tant qu'il n'y a pas de fichier, bandeau fin ensuite."""
-        self.arrow.setVisible(not compact)
-        self.sub.setVisible(not compact)
+        for w in (self.icon, self.title, self.sub, self.formats):
+            w.setVisible(not compact)
+        self.compact_text.setVisible(compact)
         if compact:
             self.setFixedHeight(56)
         else:  # occupe toute la hauteur libre tant que la liste est vide
             self.setMinimumHeight(220)
             self.setMaximumHeight(16777215)
-        self.title.setText("+  Ajouter d'autres fichiers" if compact else
-                           f"Déposez vos fichiers audio {serif('ici', size_pt=17)}")
-        self.title.setStyleSheet("font-size: 10.5pt; font-weight: 600;" if compact else "")
 
     def set_hover(self, on: bool):
         self.setProperty("hover", "true" if on else "false")
-        self.style().unpolish(self)
-        self.style().polish(self)
+        repolish(self)
 
     def mousePressEvent(self, e):
-        self.clicked.emit()
+        if self.isEnabled():
+            self.clicked.emit()
+
+
+class ElidedLabel(QLabel):
+    """Libellé sur une ligne, tronqué avec « … » s'il manque de place."""
+
+    def __init__(self, text="", name=None):
+        super().__init__(objectName=name or "")
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.full = ""
+        self.setText(text)
+
+    def setText(self, text):
+        self.full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def text(self):
+        return self.full
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._elide()
+
+    def _elide(self):
+        w = max(self.width(), 40)
+        super().setText(QFontMetrics(self.font()).elidedText(self.full, Qt.ElideRight, w))
 
 
 class FileRow(QFrame):
-    """Une ligne de la liste : nom, taille, état (pourcentage ou résultat)."""
+    """Une ligne de la liste : icône, nom, détail (taille, étape, résultat), état."""
     remove = Signal(object)
     open_results = Signal(object)
 
@@ -327,57 +413,87 @@ class FileRow(QFrame):
         super().__init__(objectName="row")
         self.path = path
         self.result = None
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(16, 10, 10, 10)
-        lay.setSpacing(12)
-        name = QLabel(os.path.basename(path), objectName="fileName")
-        name.setToolTip(path)
-        name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.size = QLabel(human_size(os.path.getsize(path)), objectName="muted")
-        self.bar = QProgressBar()
-        self.bar.setRange(0, 1000)
-        self.bar.setFixedWidth(120)
-        self.bar.setTextVisible(False)
-        self.pct = QLabel("", objectName="pct")
+        self.size_text = human_size(os.path.getsize(path))
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        line = QHBoxLayout()
+        line.setContentsMargins(14, 11, 10, 11)
+        line.setSpacing(12)
+        self.icon = QLabel(objectName="icon")
+        self.icon.setFixedSize(30, 30)
+        self.icon.setAlignment(Qt.AlignCenter)
+        self.icon.setPixmap(wave_pixmap(C["muted"], 16))
+        texts = QVBoxLayout()
+        texts.setSpacing(1)
+        self.name = ElidedLabel(os.path.basename(path), "fileName")
+        self.name.setToolTip(path)
+        self.sub = ElidedLabel(self.size_text, "small")
+        texts.addWidget(self.name)
+        texts.addWidget(self.sub)
+        self.pct = label("", "pct")
         self.pct.setMinimumWidth(44)
         self.pct.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.state = QLabel("")
+        self.state = label("")
         self.state.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.btn_remove = QToolButton(objectName="remove", text="×")
         self.btn_remove.setToolTip("Retirer de la liste")
         self.btn_remove.setCursor(Qt.PointingHandCursor)
+        self.btn_remove.setFixedWidth(22)
         self.btn_remove.clicked.connect(lambda: self.remove.emit(self))
-        for w in (self.size, self.bar, self.pct, self.state, self.btn_remove):
-            lay.addWidget(w)
-        lay.insertWidget(0, name, 1)
-        self.set_waiting()
+        line.addWidget(self.icon)
+        line.addLayout(texts, 1)
+        line.addWidget(self.pct)
+        line.addWidget(self.state)
+        line.addWidget(self.btn_remove)
+        outer.addLayout(line)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 1000)
+        self.bar.setTextVisible(False)
+        outer.addWidget(self.bar)
+        self.size = self.sub  # compatibilité
+        self._show(sub=self.size_text)
 
-    def _show(self, bar=False, state_text="", state_name="muted"):
+    def _show(self, bar=False, state_text="", state_name="muted", sub=None, sub_name="small"):
         self.bar.setVisible(bar)
         self.pct.setVisible(bar)
         self.state.setVisible(bool(state_text))
         self.state.setText(state_text)
         self.state.setObjectName(state_name)
-        self.state.style().unpolish(self.state)
-        self.state.style().polish(self.state)
+        repolish(self.state)
+        if sub is not None:
+            self.sub.setText(sub)
+        self.sub.setObjectName(sub_name)
+        repolish(self.sub)
 
     def set_waiting(self):
         self.result = None
-        self._show(state_text="En attente")
+        self.setToolTip("")
+        self._show(state_text="En attente", sub=self.size_text)
+
+    def set_idle(self):
+        self.result = None
+        self.setToolTip("")
+        self._show(sub=self.size_text)
 
     def set_progress(self, f: float):
         self._show(bar=True)
         self.bar.setValue(int(f * 1000))
         self.pct.setText(f"{int(f * 100)} %")
 
+    def set_step(self, msg: str):
+        if self.result is None:
+            self.sub.setText(msg)
+
     def set_done(self, rep):
         self.result = rep
-        self._show(state_text=f"✓  {fmt_ratio(rep.ratio)}", state_name="ok")
+        self._show(state_text=fmt_ratio(rep.ratio), state_name="ok",
+                   sub=f"{human_size(rep.size_in_bytes)} → {human_size(rep.size_out_bytes)}")
         self.setToolTip("Double-cliquez pour revoir le résultat.")
 
     def set_failed(self, err):
         self.result = err
-        self._show(state_text="Échec", state_name="err")
+        self._show(state_text="Échec", state_name="err", sub=err, sub_name="errSub")
         self.setToolTip(err)
 
     @property
@@ -389,80 +505,144 @@ class FileRow(QFrame):
             self.open_results.emit(self)
 
 
+def section(title, *widgets, hint=None):
+    """Bloc du panneau de réglages : titre discret, contenu, aide facultative."""
+    box = QWidget()
+    v = QVBoxLayout(box)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(7)
+    v.addWidget(label(title, "section"))
+    for w in widgets:
+        v.addWidget(w) if isinstance(w, QWidget) else v.addLayout(w)
+    if hint is not None:
+        v.addWidget(hint)
+    return box
+
+
+def make_list():
+    """Cadre arrondi contenant une colonne de lignes, avec défilement."""
+    frame = QFrame(objectName="list")
+    lf = QVBoxLayout(frame)
+    lf.setContentsMargins(1, 1, 1, 1)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    inner = QWidget()
+    rows = QVBoxLayout(inner)
+    rows.setContentsMargins(0, 0, 0, 0)
+    rows.setSpacing(0)
+    rows.addStretch(1)
+    scroll.setWidget(inner)
+    lf.addWidget(scroll)
+    return frame, rows
+
+
 # --------------------------------------------------------------------------
+class ResultRow(QFrame):
+    """Ligne de résultat, dans le style des lignes de la fenêtre principale."""
+
+    def __init__(self, name, rep):
+        super().__init__(objectName="row")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 11, 16, 11)
+        lay.setSpacing(12)
+        failed = isinstance(rep, str)
+        icon = QLabel(objectName="icon")
+        icon.setFixedSize(30, 30)
+        icon.setAlignment(Qt.AlignCenter)
+        icon.setPixmap(wave_pixmap(C["err"] if failed else C["muted"], 16))
+        texts = QVBoxLayout()
+        texts.setSpacing(1)
+        texts.addWidget(ElidedLabel(name, "fileName"))
+        if failed:
+            sub, state = ElidedLabel(rep, "errSub"), label("Échec", "err")
+        else:
+            sub = ElidedLabel(
+                f"{human_size(rep.size_in_bytes)} → {human_size(rep.size_out_bytes)}"
+                f"  ·  similarité {fmt_pct(rep.similarity_pct)}  ·  bruit {fmt_pct(rep.noise_pct, 2)}",
+                "small")
+            state = label(fmt_ratio(rep.ratio), "ok")
+        texts.addWidget(sub)
+        lay.addWidget(icon)
+        lay.addLayout(texts, 1)
+        lay.addWidget(state)
+
+
 class ResultsDialog(QDialog):
-    """Fenêtre modale : ratio de compression, similarité, bruit."""
+    """Fenêtre de résultat : la liste des fichiers à gauche, le bilan à droite."""
 
     def __init__(self, items, parent=None, out_dir=None):
         super().__init__(parent)
-        self.setWindowTitle("Résultat")
+        self.setWindowTitle("Résultats")
         self.setModal(True)
-        self.setMinimumWidth(620)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 24, 28, 20)
-        outer.setSpacing(14)
-        outer.addWidget(QLabel(f"Compression {serif('terminée', size_pt=23)}", objectName="title"))
+        self.resize(860, 520)
+        self.setMinimumSize(700, 420)
+        ok = [rep for _, rep in items if not isinstance(rep, str)]
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        body = QWidget()
-        lay = QVBoxLayout(body)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
-        for name, rep in items:
-            lay.addWidget(QLabel(name, objectName="fileName"))
-            if isinstance(rep, str):
-                lay.addWidget(QLabel("Échec : " + rep, wordWrap=True, objectName="err"))
-                continue
-            row = QHBoxLayout()
-            row.setSpacing(10)
-            metrics = [
-                ("ratio", fmt_ratio(rep.ratio), "metricValueAccent",
-                 f"{human_size(rep.size_in_bytes)} → {human_size(rep.size_out_bytes)}"),
-                ("similarité", fmt_pct(rep.similarity_pct), "metricValue",
-                 "du morceau sans différence perceptible"),
-                ("bruit", fmt_pct(rep.noise_pct, 2), "metricValue",
-                 "écart d'énergie avec l'original"),
-            ]
-            for title, value, value_name, hint in metrics:
-                fr = QFrame(objectName="metric")
-                v = QVBoxLayout(fr)
-                v.setContentsMargins(16, 12, 16, 14)
-                v.setSpacing(2)
-                v.addWidget(caps(title))
-                v.addWidget(QLabel(value, objectName=value_name))
-                h = QLabel(hint, wordWrap=True, objectName="muted")
-                h.setMinimumWidth(140)
-                v.addWidget(h)
-                row.addWidget(fr, 1)
-            lay.addLayout(row)
-        if len(items) > 2:
-            area = QScrollArea()
-            area.setWidgetResizable(True)
-            area.setWidget(body)
-            area.setMinimumHeight(420)
-            outer.addWidget(area, 1)
+        main = QWidget()
+        m = QVBoxLayout(main)
+        m.setContentsMargins(28, 24, 28, 24)
+        m.setSpacing(16)
+        head = QHBoxLayout()
+        head.addWidget(label("Compression terminée", "brand"))
+        head.addStretch(1)
+        head.addWidget(label(f"{len(ok)} sur {len(items)} fichier{'s' if len(items) > 1 else ''}",
+                             "muted"))
+        m.addLayout(head)
+        frame, rows = make_list()
+        widgets = [ResultRow(name, rep) for name, rep in items]
+        for i, w in enumerate(widgets):
+            w.setProperty("last", "true" if i == len(widgets) - 1 else "false")
+            rows.insertWidget(rows.count() - 1, w)
+        if len(widgets) <= 5:  # hauteur ajustée au contenu, sans vide sous la liste
+            frame.setFixedHeight(sum(w.sizeHint().height() for w in widgets) + 4)
+        m.addWidget(frame, 1 if len(widgets) > 5 else 0)
+        if ok:
+            m.addWidget(label("Similarité : part du morceau sans différence perceptible. "
+                              "Bruit : énergie de l'écart avec l'original.", "small", wrap=True))
+        m.addStretch(0 if len(widgets) > 5 else 1)
+        root.addWidget(main, 1)
+
+        side = QFrame(objectName="side")
+        side.setFixedWidth(300)
+        s = QVBoxLayout(side)
+        s.setContentsMargins(22, 24, 22, 22)
+        s.setSpacing(18)
+        if ok:
+            size_in = sum(r.size_in_bytes for r in ok)
+            size_out = sum(r.size_out_bytes for r in ok)
+            gain = 100 * (1 - size_out / size_in) if size_in else 0
+            stats = [("Espace gagné", f"−{fmt_pct(gain, 0)}", "bigValue"),
+                     ("Taille totale", f"{human_size(size_in)} → {human_size(size_out)}", "value"),
+                     ("Ratio moyen", fmt_ratio(size_in / size_out) if size_out else "–", "value")]
+            for title, value, name in stats:
+                s.addWidget(section(title, label(value, name)))
         else:
-            outer.addWidget(body)
-
-        bl = QHBoxLayout()
-        bl.addStretch(1)
+            s.addWidget(section("Bilan", label("Aucun fichier compressé.", "muted", wrap=True)))
+        s.addStretch(1)
         if out_dir:
             b_open = QPushButton("Ouvrir le dossier")
+            b_open.setCursor(Qt.PointingHandCursor)
             b_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(out_dir)))
-            bl.addWidget(b_open)
+            s.addWidget(b_open)
         b_close = QPushButton("Fermer", objectName="primary")
+        b_close.setCursor(Qt.PointingHandCursor)
         b_close.setDefault(True)
         b_close.clicked.connect(self.accept)
-        bl.addWidget(b_close)
-        outer.addLayout(bl)
+        s.addWidget(b_close)
+        root.addWidget(side)
 
 
 # --------------------------------------------------------------------------
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"audiocomp {__version__}")
-        self.resize(760, 720)
-        self.setMinimumSize(620, 560)
+        self.setWindowTitle("audiocomp")
+        self.resize(940, 620)
+        self.setMinimumSize(780, 560)
         self.setAcceptDrops(True)  # dépôt accepté n'importe où dans la fenêtre
         self.rows: list[FileRow] = []
         self.batch: list[FileRow] = []
@@ -473,99 +653,95 @@ class MainWindow(QMainWindow):
 
         central = QWidget(objectName="central")
         self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(28, 22, 28, 22)
-        root.setSpacing(16)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
+        # --- colonne des fichiers ---------------------------------------------
+        main = QWidget()
+        self.main_layout = m = QVBoxLayout(main)
+        m.setContentsMargins(28, 24, 28, 24)
+        m.setSpacing(14)
         head = QHBoxLayout()
-        head.addWidget(QLabel("audiocomp", objectName="brand"))
+        head.setSpacing(8)
+        head.addWidget(label("audiocomp", "brand"))
+        head.addWidget(label(__version__, "version"), 0, Qt.AlignBottom)
         head.addStretch(1)
-        self.lbl_summary = QLabel("", objectName="muted")
+        self.btn_clear = QPushButton("Vider la liste", objectName="quiet")
+        self.btn_clear.setCursor(Qt.PointingHandCursor)
+        self.btn_clear.clicked.connect(self.clear)
+        self.lbl_summary = label("", "muted")
         head.addWidget(self.lbl_summary)
-        root.addLayout(head)
+        head.addSpacing(10)
+        head.addWidget(self.btn_clear)
+        m.addLayout(head)
 
+        self.list_frame, self.rows_layout = make_list()
+        m.addWidget(self.list_frame, 1)
         self.drop = DropZone()
         self.drop.clicked.connect(self.browse_files)
-        root.addWidget(self.drop, 1)
+        m.addWidget(self.drop, 1)
+        m.addStretch(0)
+        root.addWidget(main, 1)
 
-        # --- liste des fichiers ---------------------------------------------
-        self.list_frame = QFrame(objectName="list")
-        lf = QVBoxLayout(self.list_frame)
-        lf.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        inner = QWidget()
-        self.rows_layout = QVBoxLayout(inner)
-        self.rows_layout.setContentsMargins(0, 0, 0, 0)
-        self.rows_layout.setSpacing(0)
-        self.rows_layout.addStretch(1)
-        scroll.setWidget(inner)
-        lf.addWidget(scroll)
-        root.addWidget(self.list_frame, 1)
+        # --- panneau de réglages ----------------------------------------------
+        side = QFrame(objectName="side")
+        side.setFixedWidth(312)
+        s = QVBoxLayout(side)
+        s.setContentsMargins(22, 24, 22, 20)
+        s.setSpacing(18)
 
-        # --- format ------------------------------------------------------------
-        self.formats = PillGroup(FORMATS_UI, "opus")
-        root.addWidget(self.formats)
-        self.lbl_format = QLabel("", objectName="muted")
-        root.addWidget(self.lbl_format)
+        self.formats = PillGroup(FORMATS_UI, "origine")
+        self.lbl_format = label("", "small", wrap=True)
+        s.addWidget(section("Format", self.formats, hint=self.lbl_format))
 
-        # --- options avancées (repliées) ---------------------------------------
-        self.btn_adv = QToolButton(objectName="toggle")
-        self.btn_adv.setCheckable(True)
-        self.btn_adv.setCursor(Qt.PointingHandCursor)
-        self.btn_adv.toggled.connect(self.toggle_advanced)
-        root.addWidget(self.btn_adv)
+        self.profiles = PillGroup(PROFILES_UI, "auto", columns=2)
+        self.lbl_profile = label("", "small", wrap=True)
+        s.addWidget(section("Qualité", self.profiles, hint=self.lbl_profile))
 
-        self.adv = QFrame(objectName="advanced")
-        av = QVBoxLayout(self.adv)
-        av.setContentsMargins(18, 14, 18, 14)
-        av.setSpacing(8)
-        av.addWidget(caps("qualité"))
-        self.profiles = PillGroup(PROFILES_UI, "auto")
-        av.addWidget(self.profiles)
-        self.lbl_profile = QLabel("", objectName="muted", wordWrap=True)
-        av.addWidget(self.lbl_profile)
-        av.addSpacing(6)
-        av.addWidget(caps("traitements"))
-        self.ck_bits = QCheckBox("Réduction de bits inaudibles (FLAC, −33 %)")
-        self.ck_lissage = QCheckBox("Lissage des fréquences (expérimental)")
-        self.ck_fusion = QCheckBox("Fusion des fréquences (expérimental)")
-        for c in (self.ck_bits, self.ck_lissage, self.ck_fusion):
-            av.addWidget(c)
-        av.addSpacing(6)
-        av.addWidget(caps("destination"))
+        self.ck_bits = QCheckBox("Réduction de bits (FLAC)")
+        self.ck_bits.setToolTip("Retire les bits de poids faible inaudibles : FLAC environ 33 % plus petit.")
+        self.ck_lissage = QCheckBox("Lissage des fréquences")
+        self.ck_lissage.setToolTip("Expérimental : lisse les amplitudes là où l'oreille ne perçoit pas la différence.")
+        self.ck_fusion = QCheckBox("Fusion des fréquences")
+        self.ck_fusion.setToolTip("Expérimental : met à zéro les raies masquées les plus faibles.")
+        s.addWidget(section("Traitements", self.ck_bits, self.ck_lissage, self.ck_fusion))
+
         dest = QHBoxLayout()
-        self.lbl_dir = QLabel("À côté des fichiers d'origine")
-        self.lbl_dir.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.btn_dir = QPushButton("Changer…")
-        self.btn_dir.clicked.connect(self.choose_outdir)
-        self.btn_dir_reset = QPushButton("Rétablir", objectName="link")
+        dest.setSpacing(10)
+        self.lbl_dir = ElidedLabel("À côté des originaux")
+        self.btn_dir_reset = QPushButton("Rétablir", objectName="quiet")
+        self.btn_dir_reset.setCursor(Qt.PointingHandCursor)
         self.btn_dir_reset.clicked.connect(self.reset_outdir)
         self.btn_dir_reset.hide()
+        self.btn_dir = QPushButton("Changer", objectName="link")
+        self.btn_dir.setCursor(Qt.PointingHandCursor)
+        self.btn_dir.clicked.connect(self.choose_outdir)
         dest.addWidget(self.lbl_dir, 1)
         dest.addWidget(self.btn_dir_reset)
         dest.addWidget(self.btn_dir)
-        av.addLayout(dest)
-        root.addWidget(self.adv)
+        s.addWidget(section("Destination", dest))
+        s.addStretch(1)
 
-        # --- action -----------------------------------------------------------
-        act = QHBoxLayout()
-        act.setSpacing(12)
-        self.lbl_status = QLabel("", objectName="muted")
-        self.lbl_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.btn_clear = QPushButton("Vider la liste", objectName="link")
-        self.btn_clear.clicked.connect(self.clear)
-        self.btn_go = QPushButton("Compresser  →", objectName="primary")
+        self.btn_go = QPushButton("Compresser", objectName="primary")
         self.btn_go.setCursor(Qt.PointingHandCursor)
+        self.btn_go.setMinimumHeight(40)
         self.btn_go.clicked.connect(self.start_or_cancel)
-        act.addWidget(self.lbl_status, 1)
-        act.addWidget(self.btn_clear)
-        act.addWidget(self.btn_go)
-        root.addLayout(act)
+        self.total_bar = QProgressBar(objectName="total")
+        self.total_bar.setRange(0, 100)
+        self.total_bar.setTextVisible(False)
+        self.lbl_status = label("", "small", wrap=True)
+        self.lbl_status.setAlignment(Qt.AlignCenter)
+        foot = QVBoxLayout()
+        foot.setSpacing(9)
+        foot.addWidget(self.btn_go)
+        foot.addWidget(self.total_bar)
+        foot.addWidget(self.lbl_status)
+        s.addLayout(foot)
+        root.addWidget(side)
 
         self.formats.changed.connect(self.sync_options)
         self.profiles.changed.connect(self.sync_options)
-        self.toggle_advanced(False)
         self.refresh()
 
     # ---------------------------------------------------------------- glisser-déposer
@@ -609,7 +785,8 @@ class MainWindow(QMainWindow):
             self.rows_layout.insertWidget(self.rows_layout.count() - 1, row)
             self.rows.append(row)
             added += 1
-        self.lbl_status.setText(f"{ignored} fichier(s) ignoré(s) : ce n'est pas de l'audio."
+        self.lbl_status.setText(f"{ignored} fichier{'s' if ignored > 1 else ''} ignoré"
+                                f"{'s' if ignored > 1 else ''} : ce n'est pas de l'audio."
                                 if ignored else "")
         self.refresh()
         return added
@@ -622,6 +799,8 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def clear(self):
+        if self.is_running():
+            return
         for r in self.rows:
             r.deleteLater()
         self.rows = []
@@ -642,39 +821,41 @@ class MainWindow(QMainWindow):
         running = self.is_running()
         self.drop.set_compact(has)
         self.list_frame.setVisible(has)
+        self.main_layout.setStretchFactor(self.drop, 0 if has else 1)
+        # la liste prend la hauteur de son contenu ; au-delà, elle défile
+        content = sum(r.sizeHint().height() for r in self.rows) + 10
+        self.list_frame.setMaximumHeight(max(content, 60))
         for i, r in enumerate(self.rows):
             r.setProperty("last", "true" if i == len(self.rows) - 1 else "false")
-            r.style().unpolish(r)
-            r.style().polish(r)
+            repolish(r)
             r.btn_remove.setVisible(not running)
         total = sum(os.path.getsize(p) for p in self.files if os.path.exists(p))
-        self.lbl_summary.setText(f"{len(self.rows)} fichier(s) · {human_size(total)}" if has else "")
+        n = len(self.rows)
+        self.lbl_summary.setText(f"{n} fichier{'s' if n > 1 else ''} · {human_size(total)}"
+                                 if has else "")
         self.btn_clear.setVisible(has and not running)
         self.btn_go.setEnabled(running or any(not r.is_done for r in self.rows))
-        self.btn_go.setText("Annuler" if running else "Compresser  →")
+        self.btn_go.setText("Annuler" if running else "Compresser")
         self.btn_go.setProperty("running", "true" if running else "false")
-        self.btn_go.style().unpolish(self.btn_go)
-        self.btn_go.style().polish(self.btn_go)
+        repolish(self.btn_go)
+        self.total_bar.setVisible(running)
         for w in (self.formats, self.ck_lissage, self.ck_fusion, self.btn_dir, self.btn_dir_reset):
             w.setEnabled(not running)
         self.drop.setEnabled(not running)
         self.sync_options()
 
     # ---------------------------------------------------------------- réglages
-    def toggle_advanced(self, on):
-        self.adv.setVisible(on)
-        self.btn_adv.setText(("▾" if on else "▸") + "  Options avancées")
-
     def sync_options(self, *_):
         fmt = self.formats.value()
-        lossless = fmt == "flac"
         running = self.is_running()
         self.lbl_format.setText(dict((k, h) for k, _, h in FORMATS_UI)[fmt])
-        self.profiles.setEnabled(not lossless and not running)
-        self.lbl_profile.setText("Sans objet pour un format sans perte." if lossless else
+        profile_on = fmt != "flac"       # « Origine » : s'applique aux fichiers avec perte
+        bits_on = fmt in ("flac", "origine")  # « Origine » : s'applique aux fichiers FLAC
+        self.profiles.setEnabled(profile_on and not running)
+        self.lbl_profile.setText("Sans objet pour un format sans perte." if not profile_on else
                                  dict((k, h) for k, _, h in PROFILES_UI)[self.profiles.value()])
-        self.ck_bits.setEnabled(lossless and not running)
-        if not lossless:
+        self.ck_bits.setEnabled(bits_on and not running)
+        if not bits_on:
             self.ck_bits.setChecked(False)
 
     def choose_outdir(self):
@@ -682,12 +863,11 @@ class MainWindow(QMainWindow):
         if d:
             self.outdir = d
             self.lbl_dir.setText(d)
-            self.lbl_dir.setToolTip(d)
             self.btn_dir_reset.show()
 
     def reset_outdir(self):
         self.outdir = None
-        self.lbl_dir.setText("À côté des fichiers d'origine")
+        self.lbl_dir.setText("À côté des originaux")
         self.btn_dir_reset.hide()
 
     def settings(self):
@@ -744,6 +924,7 @@ class MainWindow(QMainWindow):
     @Slot(int, str)
     def on_step(self, i, msg):
         self.current_step = msg
+        self.rows[i].set_step(msg)
         self.update_total(self.rows[i].bar.value() / 1000)
 
     @Slot(int, object)
@@ -768,10 +949,9 @@ class MainWindow(QMainWindow):
             return
         n = len(self.batch)
         finished = sum(1 for r in self.batch if r.result is not None)
-        text = f"{self.total_pct(current_fraction)} %  ·  fichier {min(finished + 1, n)}/{n}"
-        if self.current_step:
-            text += f"  ·  {self.current_step}"
-        self.lbl_status.setText(text)
+        pct = self.total_pct(current_fraction)
+        self.total_bar.setValue(pct)
+        self.lbl_status.setText(f"{pct} %  ·  fichier {min(finished + 1, n)} sur {n}")
 
     @Slot()
     def on_finished(self):
@@ -782,9 +962,10 @@ class MainWindow(QMainWindow):
         ok = sum(1 for r in self.batch if r.is_done)
         for r in self.batch:
             if r.result is None:
-                r.set_waiting()  # lot annulé avant ce fichier
+                r.set_idle()  # lot annulé avant ce fichier
         self.refresh()
-        self.lbl_status.setText(f"Terminé : {ok}/{len(self.batch)} fichier(s) compressé(s).")
+        n = len(self.batch)
+        self.lbl_status.setText(f"Terminé : {ok} sur {n} fichier{'s' if n > 1 else ''}.")
         self.show_results([r for r in self.batch if r.result is not None])
 
     def show_results(self, rows):

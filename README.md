@@ -62,13 +62,15 @@ python audiocomp.py          # sans argument : ouvre l'application
 
 1. **Glissez-déposez** des fichiers ou des dossiers audio n'importe où dans la fenêtre,
    ou cliquez sur la zone de dépôt.
-2. Choisissez le format : **Opus**, **MP3**, **AAC** ou **FLAC**. Le reste (qualité,
-   traitements, dossier de destination) se trouve dans **Options avancées**, replié
-   par défaut.
+2. Dans le panneau de droite, choisissez le format : **Origine** (par défaut : chaque
+   fichier garde son format et son extension, par exemple `morceau.mp3` →
+   `morceau.compressed.mp3`), **Opus**, **MP3**, **AAC** ou **FLAC**. La qualité, les
+   traitements et le dossier de destination se règlent juste en dessous.
 3. Cliquez sur **Compresser**. Chaque fichier affiche son **pourcentage
-   d'avancement**, et la ligne du bas donne le pourcentage du lot entier. Le même
+   d'avancement** et l'étape en cours ; le bas du panneau donne l'avancement du lot entier. Le même
    bouton devient **Annuler** pendant le traitement.
-4. À la fin, une fenêtre affiche pour chaque fichier :
+4. À la fin, une fenêtre affiche le bilan du lot (espace gagné, taille totale, ratio
+   moyen) et, pour chaque fichier :
    * le **ratio de compression** (ex. 20,7 : 1, soit 34,4 Mo → 1,7 Mo) ;
    * la **similarité** : part du morceau sans différence perceptible avec l'original ;
    * le **bruit** : énergie de l'écart avec l'original, en % de l'énergie du signal.
@@ -87,6 +89,9 @@ python audiocomp.py musique/ -f mp3 -p equilibre -o sortie/ --json rapport.json
 # débit minimal inaudible, choisi fichier par fichier
 python audiocomp.py album/ -p auto -f opus -o sortie/
 
+# garder le format et l'extension d'origine (morceau.mp3 -> morceau.compressed.mp3)
+python audiocomp.py musique/ -f origine -p auto
+
 # FLAC « quasi sans perte » : bits inaudibles retirés
 python audiocomp.py master.wav -f flac --reduction-bits
 
@@ -96,7 +101,7 @@ python audiocomp.py --compare original.flac copie.mp3
 
 | Option | Rôle | Défaut |
 |---|---|---|
-| `-f, --format` | `opus`, `mp3`, `m4a`, `aac`, `ogg`, `flac`, `wav` | `opus` |
+| `-f, --format` | `opus`, `mp3`, `m4a`, `aac`, `ogg`, `flac`, `wav`, `aiff`, ou `origine` (garde le format de chaque fichier) | `opus` |
 | `-p, --profile` | `transparent`, `equilibre`, `compact`, `auto` | `transparent` |
 | `--cible DB` | profil `auto` : NMR total maximal | `-10` |
 | `--max-perturbe PCT` | profil `auto` : % maximal de trames perturbées | `1` |

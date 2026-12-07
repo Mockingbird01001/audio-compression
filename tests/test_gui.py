@@ -52,6 +52,7 @@ def test_drag_and_drop_then_compress_shows_modal(app, tmp_path, monkeypatch):
     drop(w, [a])                            # doublon ignoré
     assert len(w.files) == 2
 
+    w.formats.set_value("opus")
     w.profiles.set_value("transparent")
     seen_row, seen_total = [], []
     w.start()
@@ -73,6 +74,35 @@ def test_drag_and_drop_then_compress_shows_modal(app, tmp_path, monkeypatch):
         rep = w.results[f]
         assert rep.ratio > 1
         assert 0 <= rep.noise_pct <= 100 and 0 <= rep.similarity_pct <= 100
+
+
+def run_batch(app, w):
+    w.start()
+    t0 = time.time()
+    while w.is_running() and time.time() - t0 < 120:
+        app.processEvents()
+        time.sleep(0.01)
+    assert not w.is_running()
+
+
+def test_origin_format_keeps_extension(app, tmp_path, monkeypatch):
+    """Format « Origine » (par défaut) : la sortie garde le format et l'extension."""
+    monkeypatch.setattr(gui.ResultsDialog, "exec", lambda self: 0)
+    t = np.arange(SR) / SR
+    x = (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    for name in ("m.mp3", "f.flac", "w.wav"):
+        encode(np.stack([x, x], 1), SR, str(tmp_path / name))
+    (tmp_path / "v.wma").write_bytes(b"pas un vrai wma")
+    w = gui.MainWindow()
+    assert w.formats.value() == "origine"
+    drop(w, [tmp_path])
+    w.profiles.set_value("transparent")
+    run_batch(app, w)
+    for name, ext in (("m", ".mp3"), ("f", ".flac"), ("w", ".wav")):
+        out = tmp_path / f"{name}.compressed{ext}"
+        assert out.exists(), out
+        assert w.results[str(tmp_path / f"{name}{ext}")].output == str(out)
+    assert isinstance(w.results[str(tmp_path / "v.wma")], str)   # format non réencodable
 
 
 def test_lossless_format_disables_profile(app):

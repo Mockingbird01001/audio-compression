@@ -13,8 +13,8 @@ import os
 import sys
 
 from core import __version__
-from core import (AUDIO_EXTENSIONS, FORMATS, PROFILES, AudioError, compress,
-                   format_report, measure)
+from core import (AUDIO_EXTENSIONS, FORMATS, LOSSLESS, PROFILES, AudioError, compress,
+                   format_report, measure, same_format_ext)
 
 
 def _collect(inputs):
@@ -39,8 +39,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="audiocomp.py",
                                  description="Réduit la taille de fichiers audio de façon quasi inaudible.")
     ap.add_argument("inputs", nargs="*", help="fichiers ou dossiers audio (tout format lu par ffmpeg)")
-    ap.add_argument("-f", "--format", default="opus", choices=[e[1:] for e in FORMATS],
-                    help="format de sortie (défaut : opus)")
+    ap.add_argument("-f", "--format", default="opus", choices=[e[1:] for e in FORMATS] + ["origine"],
+                    help="format de sortie ; « origine » garde le format et l'extension "
+                         "de chaque fichier (défaut : opus)")
     ap.add_argument("-p", "--profile", default="transparent", choices=list(PROFILES) + ["auto"],
                     help="profil qualité/taille ; 'auto' cherche le plus petit débit inaudible "
                          "(défaut : transparent)")
@@ -86,13 +87,15 @@ def main(argv=None):
                 base = os.path.splitext(os.path.basename(src))[0]
                 outdir = a.outdir or os.path.dirname(os.path.abspath(src))
                 os.makedirs(outdir, exist_ok=True)
-                out = os.path.join(outdir, f"{base}.{a.format}")
+                ext = same_format_ext(src) if a.format == "origine" else "." + a.format
+                out = os.path.join(outdir, f"{base}{ext}")
                 if os.path.abspath(out) == os.path.abspath(src):
-                    out = os.path.join(outdir, f"{base}.compressed.{a.format}")
+                    out = os.path.join(outdir, f"{base}.compressed{ext}")
+                profile = "transparent" if FORMATS[ext][0] in LOSSLESS else a.profile
                 use_l = a.lissage or a.fusion or a.reduction_bits
                 lopts = dict(marge_db=a.marge, fusion=a.fusion, bits=a.reduction_bits,
                              lissage_bark=18 if a.lissage else None)
-                r = compress(src, out, a.profile, a.cutoff, evaluate=not a.no_eval,
+                r = compress(src, out, profile, a.cutoff, evaluate=not a.no_eval,
                              progress=lambda m: print(f"  … {m}", file=sys.stderr),
                              lissage=use_l, lissage_opts=lopts,
                              cible_nmr=a.cible, max_perturbe_pct=a.max_perturbe)
