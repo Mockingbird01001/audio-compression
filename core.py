@@ -8,7 +8,7 @@ ogg, opus, m4a/aac, aiff, wma, vidéo avec piste audio, ...).
 
 from __future__ import annotations
 
-__version__ = "3.2.0"
+__version__ = "3.3.0"
 
 import json
 import math
