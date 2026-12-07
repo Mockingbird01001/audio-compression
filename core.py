@@ -86,6 +86,10 @@ def same_format_ext(src: str) -> str:
     return ext
 
 
+# sous Windows, une application fenêtrée ne doit pas ouvrir une console par appel à ffmpeg
+_RUN = {"creationflags": 0x08000000} if os.name == "nt" else {}  # CREATE_NO_WINDOW
+
+
 def _require_ffmpeg() -> None:
     for tool in ("ffmpeg", "ffprobe"):
         if shutil.which(tool) is None:
@@ -101,7 +105,7 @@ def probe(path: str) -> dict:
     cmd = ["ffprobe", "-v", "error", "-select_streams", "a:0",
            "-show_entries", "stream=sample_rate,channels,codec_name,bit_rate:format=duration,bit_rate",
            "-of", "json", path]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, **_RUN)
     if res.returncode != 0:
         raise AudioError(f"Lecture impossible de {path} : {res.stderr.strip()}")
     info = json.loads(res.stdout)
@@ -126,7 +130,7 @@ def decode(path: str, sample_rate: int | None = None,
     ch = channels or info["channels"]
     cmd = ["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0",
            "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", str(ch), "-"]
-    res = subprocess.run(cmd, capture_output=True)
+    res = subprocess.run(cmd, capture_output=True, **_RUN)
     if res.returncode != 0:
         raise AudioError(f"Décodage impossible de {path} : {res.stderr.decode(errors='replace')}")
     data = np.frombuffer(res.stdout, dtype="<f4").reshape(-1, ch)
@@ -158,7 +162,7 @@ def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
         cmd += ["-ar", "48000"]
     cmd += ["-f", container, out_path]
     pcm = np.clip(x, -1.0, 1.0).astype("<f4").tobytes()
-    res = subprocess.run(cmd, input=pcm, capture_output=True)
+    res = subprocess.run(cmd, input=pcm, capture_output=True, **_RUN)
     if res.returncode != 0:
         raise AudioError(f"Encodage impossible : {res.stderr.decode(errors='replace')}")
 

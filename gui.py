@@ -13,8 +13,8 @@ import sys
 
 from PySide6.QtCore import QObject, QPointF, QThread, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import (
-    QColor, QDesktopServices, QFont, QFontDatabase, QFontMetrics, QPainter, QPalette, QPen,
-    QPixmap,
+    QColor, QDesktopServices, QFont, QFontDatabase, QFontMetrics, QIcon, QPainter, QPalette,
+    QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame, QGridLayout,
@@ -995,6 +995,8 @@ class MainWindow(QMainWindow):
 def run(paths=None):
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("audiocomp")
+    app.setDesktopFileName("audiocomp")  # associe la fenêtre au lanceur sous Linux
+    app.setWindowIcon(QIcon(os.path.join(ASSETS, "icon.png")))
     apply_theme(app)
     w = MainWindow()
     if paths:
