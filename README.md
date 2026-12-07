@@ -24,7 +24,7 @@ Ce qui le distingue d'un simple convertisseur :
 | Opus 128 kb/s + passe-bas 18 kHz — `equilibre` | 2,97 Mo | −91 % | −15,5 dB | quasi indétectable |
 | Opus 96 kb/s + passe-bas 16 kHz — `compact` | 2,22 Mo | −94 % | −12,7 dB | quasi indétectable |
 | MP3 LAME V0 — `transparent` | 5,06 Mo | −85 % | −22,5 dB | quasi indétectable |
-| FLAC (sans perte) | 12,81 Mo | −63 % | — | identique au bit près (source 16 bits) |
+| FLAC (sans perte) | 12,81 Mo | −63 % | — | identique au bit près |
 | **Opus `auto`** (72 kb/s retenu) | **1,66 Mo** | **−95 %** | −11,1 dB | quasi indétectable* |
 | **MP3 `auto`** (V5 retenu) | **2,59 Mo** | **−92 %** | −12,4 dB | quasi indétectable* |
 | **FLAC + `--reduction-bits`** | **8,63 Mo** | **−75 %** | −22,5 dB | quasi indétectable |
@@ -58,7 +58,7 @@ Depuis un clone du dépôt :
 
 ```bash
 git fetch origin
-git show origin/installateur-ubuntu:installateur/audiocomp_3.2.0_amd64.deb > /tmp/audiocomp.deb
+git show origin/installateur-ubuntu:installateur/audiocomp_3.2.1_amd64.deb > /tmp/audiocomp.deb
 sudo apt install /tmp/audiocomp.deb     # installe aussi ffmpeg
 audiocomp                               # ou « audiocomp » dans le menu des applications
 sudo apt remove audiocomp               # désinstallation
@@ -66,7 +66,7 @@ sudo apt remove audiocomp               # désinstallation
 
 ### Windows
 
-L'installateur `audiocomp-3.2.0-setup.exe` (ffmpeg inclus) est sur la branche
+L'installateur `audiocomp-3.2.1-setup.exe` (ffmpeg inclus) est sur la branche
 [`installateur-windows`](https://github.com/Mockingbird01001/audio-compression/tree/installateur-windows/installateur).
 
 Il est aussi disponible dans l'onglet **Actions** du dépôt (workflow « Installateur

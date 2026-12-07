@@ -8,7 +8,7 @@ ogg, opus, m4a/aac, aiff, wma, vidéo avec piste audio, ...).
 
 from __future__ import annotations
 
-__version__ = "3.2.0"
+__version__ = "3.2.1"
 
 import math
 import os
@@ -72,6 +72,20 @@ AUDIO_EXTENSIONS = {
 }
 
 
+# codecs sans perte susceptibles de porter plus de 16 bits (en plus du PCM)
+HIRES_CODECS = {"flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless"}
+
+
+def source_bits(codec: str | None, sample_fmt: str | None) -> int:
+    """Résolution à donner à une sortie sans perte : 24 bits si la source est
+    sans perte et dépasse 16 bits, sinon 16 (un codec avec perte décode en
+    flottant, mais écrire 24 bits ne ferait que grossir le fichier)."""
+    codec = codec or ""
+    lossless = codec in HIRES_CODECS or (codec.startswith("pcm_")
+                                         and codec not in ("pcm_alaw", "pcm_mulaw"))
+    return 24 if lossless and sample_fmt not in (None, "u8", "u8p", "s16", "s16p") else 16
+
+
 class AudioError(RuntimeError):
     pass
 
@@ -115,7 +129,7 @@ def _require_ffmpeg() -> None:
 # Entrées / sorties
 # --------------------------------------------------------------------------
 def probe(path: str) -> dict:
-    """Renvoie sample_rate, channels, duration, codec et bit_rate du 1er flux audio.
+    """Renvoie sample_rate, channels, duration, codec, bit_rate et bits du 1er flux audio.
 
     Utilise ffmpeg seul (sans ffprobe) : fréquence et nombre de canaux sont lus
     dans l'en-tête WAV d'un court extrait décodé, donc exacts ; codec, durée et
@@ -137,10 +151,13 @@ def probe(path: str) -> dict:
     m_dur = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
     m_br = re.search(r"Duration: .*?bitrate: (\d+) kb/s", err)
     br = (m_audio and m_audio.group(2)) or (m_br and m_br.group(1))
+    # format d'échantillon, après « … Hz, <canaux>, » (ex. s16, s32 (24 bit), fltp)
+    m_fmt = m_audio and re.search(r" Hz, [^,]+, (\w+)", m_audio.group(0))
     return {
         "sample_rate": sample_rate,
         "channels": channels,
         "codec": m_audio.group(1) if m_audio else None,
+        "bits": source_bits(m_audio and m_audio.group(1), m_fmt.group(1) if m_fmt else None),
         "duration": (int(m_dur.group(1)) * 3600 + int(m_dur.group(2)) * 60 + float(m_dur.group(3))
                      if m_dur else 0.0),
         "bit_rate": int(br) * 1000 if br else None,
@@ -163,9 +180,10 @@ def decode(path: str, sample_rate: int | None = None,
 
 
 def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
-           opts: list | None = None) -> None:
+           opts: list | None = None, bits: int = 16) -> None:
     """Encode un signal float32 [n, ch] vers out_path ; le format suit l'extension.
-    `opts` remplace les options du profil (utilisé par la recherche de débit)."""
+    `opts` remplace les options du profil (utilisé par la recherche de débit).
+    `bits` (16 ou 24) fixe la résolution des sorties FLAC, WAV et AIFF."""
     _require_ffmpeg()
     ext = os.path.splitext(out_path)[1].lower()
     if ext not in FORMATS:
@@ -175,10 +193,14 @@ def encode(x: np.ndarray, sr: int, out_path: str, profile: str = "transparent",
         opts = PROFILES.get(profile, PROFILES["transparent"]).get(family, [])
     if family in ("wav", "aiff"):
         opts = []
+        if bits == 24:
+            codec = codec.replace("16", "24")
     elif family == "flac":
-        # s16 : conserve les bits nuls produits par le module de lissage ;
+        # en 16 bits : conserve les bits nuls produits par le module de lissage ;
         # blocs de 4096 alignés sur ceux du module (audiocomp.lissage.BLOC)
-        opts = ["-compression_level", "8", "-sample_fmt", "s16", "-frame_size", "4096"]
+        depth = (["-sample_fmt", "s32", "-bits_per_raw_sample", "24"] if bits == 24
+                 else ["-sample_fmt", "s16"])
+        opts = ["-compression_level", "8", *depth, "-frame_size", "4096"]
     ch = x.shape[1]
     cmd = ["ffmpeg", "-v", "error", "-y",
            "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "-",
@@ -621,7 +643,9 @@ def compress(src: str, out: str, profile: str = "transparent",
         advance(3 * (n_trials - len(trace["essais"])))  # dichotomie terminée plus tôt
         extra["recherche_debit"] = trace
     progress(f"Encodage -> {os.path.basename(out)}")
-    encode(x, sr, out, "transparent" if profile == "auto" else profile, opts=opts)
+    # la réduction de bits travaille sur une grille 16 bits : sortie en 16 bits
+    bits = 16 if lissage and (lissage_opts or {}).get("bits") else probe(src)["bits"]
+    encode(x, sr, out, "transparent" if profile == "auto" else profile, opts=opts, bits=bits)
     advance(1)
     if not evaluate:
         fraction(1.0)

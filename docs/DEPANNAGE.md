@@ -4,7 +4,8 @@
 
 | Limite | Conséquence |
 |---|---|
-| FLAC, WAV et AIFF sont écrits en **16 bits** | une source 24 bits ou flottante perd de la précision : le résultat n'est pas « sans perte » |
+| FLAC, WAV et AIFF gardent **24 bits au maximum** | les sources 32 bits ou flottantes sont ramenées à 24 bits |
+| La réduction de bits écrit en **16 bits** | même à partir d'une source 24 bits (traitement avec perte, au choix) |
 | Métadonnées non recopiées | titre, artiste, pochette disparaissent |
 | Première piste audio seulement | les autres pistes et l'image des vidéos sont abandonnées |
 | « Origine » conserve l'extension, pas toujours le codec | un `.m4a` ALAC devient de l'AAC (avec perte), un `.ogg` Opus devient du Vorbis |
