@@ -50,18 +50,18 @@ Il dépend donc entièrement de la justesse du modèle : validez-le par un test 
 
 ## Installation
 
+Les installateurs sont à télécharger sur la page de la
+[dernière version](https://github.com/Mockingbird01001/audio-compression/releases/latest).
+
 ### Paquet Ubuntu (24.04 ou plus récent, amd64)
 
-Le paquet est publié sur la branche
-[`installateur-ubuntu`](https://github.com/Mockingbird01001/audio-compression/tree/installateur-ubuntu/installateur).
-Depuis un clone du dépôt :
+Téléchargez [`audiocomp_3.2.1_amd64.deb`](https://github.com/Mockingbird01001/audio-compression/releases/download/v3.2.1/audiocomp_3.2.1_amd64.deb),
+puis, dans le dossier du téléchargement :
 
 ```bash
-git fetch origin
-git show origin/installateur-ubuntu:installateur/audiocomp_3.2.1_amd64.deb > /tmp/audiocomp.deb
-sudo apt install /tmp/audiocomp.deb     # installe aussi ffmpeg
-audiocomp                               # ou « audiocomp » dans le menu des applications
-sudo apt remove audiocomp               # désinstallation
+sudo apt install ./audiocomp_3.2.1_amd64.deb   # installe aussi ffmpeg
+audiocomp                                      # ou « audiocomp » dans le menu des applications
+sudo apt remove audiocomp                      # désinstallation
 ```
 
 Pour construire le paquet depuis cette branche :
@@ -74,8 +74,8 @@ sudo apt install ./dist/audiocomp_*_amd64.deb
 
 ### Windows
 
-L'installateur `audiocomp-3.2.1-setup.exe` (ffmpeg inclus) est sur la branche
-[`installateur-windows`](https://github.com/Mockingbird01001/audio-compression/tree/installateur-windows/installateur).
+Téléchargez [`audiocomp-3.2.1-setup.exe`](https://github.com/Mockingbird01001/audio-compression/releases/download/v3.2.1/audiocomp-3.2.1-setup.exe)
+(ffmpeg inclus), puis lancez-le.
 
 ### Depuis les sources
 
