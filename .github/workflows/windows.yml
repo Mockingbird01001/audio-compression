@@ -28,10 +28,10 @@ jobs:
         with:
           name: audiocomp-windows-setup
           path: dist/audiocomp-*-setup.exe
-      - name: Tests (avec le ffmpeg téléchargé)
+      - name: Tests (avec le ffmpeg livré)
         shell: pwsh
         run: |
-          $env:PATH = "$PWD\build\ffmpeg;$env:PATH"
+          $env:PATH = "$PWD\build\ffmpeg-bin;$env:PATH"
           $env:QT_QPA_PLATFORM = "offscreen"
           python -m pip install pytest
           python -m pytest -q

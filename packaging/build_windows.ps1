@@ -3,10 +3,10 @@
 #   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 #
 # Prérequis : Python 3.10+ (64 bits) et Inno Setup 6 (https://jrsoftware.org/isdl.php,
-# ou : winget install JRSoftware.InnoSetup). ffmpeg et ffprobe sont téléchargés
-# automatiquement (builds GPL de BtbN) et livrés dans l'application, sauf si
-# -FfmpegDir désigne un dossier qui les contient déjà.
-param([string]$FfmpegDir = "")
+# ou : winget install JRSoftware.InnoSetup). ffmpeg (build statique fourni par le
+# paquet imageio-ffmpeg) est livré dans l'application, sauf si -Ffmpeg désigne
+# un autre ffmpeg.exe.
+param([string]$Ffmpeg = "")
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -15,28 +15,14 @@ Set-Location $Root
 $Version = (Select-String -Path core.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
 Write-Host "audiocomp $Version"
 
-if (-not $FfmpegDir) {
-    $FfmpegDir = Join-Path $Root "build\ffmpeg"
-    if (-not (Test-Path (Join-Path $FfmpegDir "ffprobe.exe"))) {
-        New-Item -ItemType Directory -Force -Path $FfmpegDir | Out-Null
-        $zip = Join-Path $Root "build\ffmpeg.zip"
-        $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
-        Write-Host "Téléchargement de ffmpeg : $url"
-        Invoke-WebRequest -Uri $url -OutFile $zip
-        $tmp = Join-Path $Root "build\ffmpeg-zip"
-        Expand-Archive -Path $zip -DestinationPath $tmp -Force
-        Get-ChildItem -Path $tmp -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination $FfmpegDir
-    }
-}
-foreach ($tool in "ffmpeg.exe", "ffprobe.exe") {
-    if (-not (Test-Path (Join-Path $FfmpegDir $tool))) { throw "$tool introuvable dans $FfmpegDir" }
-}
-
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt pyinstaller
+python -m pip install -r requirements.txt pyinstaller imageio-ffmpeg
 if ($LASTEXITCODE -ne 0) { throw "pip a échoué" }
 
-$env:AUDIOCOMP_FFMPEG_DIR = (Resolve-Path $FfmpegDir).Path
+if (-not $Ffmpeg) { $Ffmpeg = (python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())").Trim() }
+if (-not (Test-Path $Ffmpeg)) { throw "ffmpeg introuvable : $Ffmpeg" }
+Write-Host "ffmpeg : $Ffmpeg"
+$env:AUDIOCOMP_FFMPEG = (Resolve-Path $Ffmpeg).Path
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller packaging\audiocomp.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller a échoué" }
 

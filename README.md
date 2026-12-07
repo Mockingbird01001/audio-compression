@@ -43,6 +43,7 @@ La justification complète (théorie, méthode, mesures, limites) se trouve dans
 Téléchargez `audiocomp-<version>-setup.exe` (onglet **Actions** du dépôt, workflow
 « Installateur Windows », ou page **Releases** pour une version taguée), puis lancez-le :
 l'application s'installe avec son raccourci dans le menu Démarrer ; ffmpeg est inclus.
+L'installateur reste sous les 100 Mo.
 
 Pour construire l'installateur soi-même sur un PC Windows (Python 3.10+ et
 [Inno Setup 6](https://jrsoftware.org/isdl.php)) :
