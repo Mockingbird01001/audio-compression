@@ -24,7 +24,7 @@ Ce qui le distingue d'un simple convertisseur :
 | Opus 128 kb/s + passe-bas 18 kHz — `equilibre` | 2,97 Mo | −91 % | −15,5 dB | quasi indétectable |
 | Opus 96 kb/s + passe-bas 16 kHz — `compact` | 2,22 Mo | −94 % | −12,7 dB | quasi indétectable |
 | MP3 LAME V0 — `transparent` | 5,06 Mo | −85 % | −22,5 dB | quasi indétectable |
-| FLAC (sans perte) | 12,81 Mo | −63 % | — | identique au bit près |
+| FLAC (sans perte) | 12,81 Mo | −63 % | — | identique au bit près (source 16 bits) |
 | **Opus `auto`** (72 kb/s retenu) | **1,66 Mo** | **−95 %** | −11,1 dB | quasi indétectable* |
 | **MP3 `auto`** (V5 retenu) | **2,59 Mo** | **−92 %** | −12,4 dB | quasi indétectable* |
 | **FLAC + `--reduction-bits`** | **8,63 Mo** | **−75 %** | −22,5 dB | quasi indétectable |
@@ -33,97 +33,84 @@ Ce qui le distingue d'un simple convertisseur :
 Il dépend donc entièrement de la justesse du modèle : validez-le par un test ABX
 (rapport §7), ou durcissez la cible avec `--cible -15`.
 
-La justification complète (théorie, méthode, mesures, limites) se trouve dans
-**[docs/RAPPORT.md](docs/RAPPORT.md)**.
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [Guide d'utilisation](docs/GUIDE.md) | application graphique, choix du format et de la qualité, lecture des mesures |
+| [Ligne de commande](docs/CLI.md) | toutes les options, exemples, rapport JSON |
+| [Limites et dépannage](docs/DEPANNAGE.md) | **à lire avant de traiter une vraie bibliothèque**, messages d'erreur |
+| [Architecture et développement](docs/ARCHITECTURE.md) | modules, API Python, ajout d'un format, tests |
+| [Rapport scientifique](docs/RAPPORT.md) | théorie, méthode, mesures, protocole ABX |
+
+> **Attention** : les fichiers de sortie existants sont **écrasés sans confirmation**, et il
+> peut s'agir d'un original (`morceau.wav` converti en MP3 remplace un `morceau.mp3`
+> voisin). Choisissez un dossier de destination séparé et vide.
+> Détails : [Limites et dépannage](docs/DEPANNAGE.md#écrasement-de-fichiers).
 
 ---
 
 ## Installation
 
-Prérequis : **Python ≥ 3.9** et **ffmpeg** (avec libopus, libmp3lame, libvorbis).
+### Paquet Ubuntu (24.04 ou plus récent, amd64)
+
+Le paquet est publié sur la branche
+[`installateur-ubuntu`](https://github.com/Mockingbird01001/audio-compression/tree/installateur-ubuntu/installateur).
+Depuis un clone du dépôt :
 
 ```bash
-# Debian / Ubuntu
-sudo apt install ffmpeg
-# macOS
-brew install ffmpeg
+git fetch origin
+git show origin/installateur-ubuntu:installateur/audiocomp_3.2.0_amd64.deb > /tmp/audiocomp.deb
+sudo apt install /tmp/audiocomp.deb     # installe aussi ffmpeg
+audiocomp                               # ou « audiocomp » dans le menu des applications
+sudo apt remove audiocomp               # désinstallation
+```
+
+### Windows
+
+L'installateur `audiocomp-3.2.0-setup.exe` (ffmpeg inclus) est sur la branche
+[`installateur-windows`](https://github.com/Mockingbird01001/audio-compression/tree/installateur-windows/installateur).
+
+### Depuis les sources
+
+Prérequis : **Python ≥ 3.9** et **ffmpeg** (avec `ffprobe`, libopus, libmp3lame, libvorbis).
+
+```bash
+sudo apt install ffmpeg            # Debian / Ubuntu
+brew install ffmpeg                # macOS
 # Windows : https://ffmpeg.org/download.html (ajouter ffmpeg au PATH)
 
-pip install -r requirements.txt    # numpy, scipy, PySide6 (interface graphique)
+pip install -r requirements.txt    # numpy, scipy, PySide6
+python audiocomp.py
 ```
+
+Avec le paquet installé, remplacez `python audiocomp.py` par `audiocomp` dans les
+exemples ci-dessous.
 
 ## Utilisation rapide
 
-### Interface graphique
+### Application
 
 ```bash
 python audiocomp.py          # sans argument : ouvre l'application
 ```
 
-1. **Glissez-déposez** des fichiers ou des dossiers audio n'importe où dans la fenêtre,
-   ou cliquez sur la zone de dépôt.
-2. Dans le panneau de droite, choisissez le format : **Origine** (par défaut : chaque
-   fichier garde son format et son extension, par exemple `morceau.mp3` →
-   `morceau.compressed.mp3`), **Opus**, **MP3**, **AAC** ou **FLAC**. La qualité, les
-   traitements et le dossier de destination se règlent juste en dessous.
-3. Cliquez sur **Compresser**. Chaque fichier affiche son **pourcentage
-   d'avancement** et l'étape en cours ; le bas du panneau donne l'avancement du lot entier. Le même
-   bouton devient **Annuler** pendant le traitement.
-4. À la fin, une fenêtre affiche le bilan du lot (espace gagné, taille totale, ratio
-   moyen) et, pour chaque fichier :
-   * le **ratio de compression** (ex. 20,7 : 1, soit 34,4 Mo → 1,7 Mo) ;
-   * la **similarité** : part du morceau sans différence perceptible avec l'original ;
-   * le **bruit** : énergie de l'écart avec l'original, en % de l'énergie du signal.
-
-   Double-cliquez un fichier compressé pour revoir ses résultats.
+1. **Glissez-déposez** des fichiers ou des dossiers dans la fenêtre.
+2. À droite, réglez le **format** (« Origine » par défaut), la **qualité** et la **destination**.
+3. Cliquez sur **Compresser**. Un bilan donne l'espace gagné et, pour chaque fichier, le
+   ratio, la similarité avec l'original et le bruit.
 
 ### Ligne de commande
 
 ```bash
-# un fichier -> morceau.opus à côté de la source (profil transparent)
-python audiocomp.py morceau.mp3
-
-# un dossier entier en MP3, profil equilibre, dans sortie/, rapport JSON
-python audiocomp.py musique/ -f mp3 -p equilibre -o sortie/ --json rapport.json
-
-# débit minimal inaudible, choisi fichier par fichier
-python audiocomp.py album/ -p auto -f opus -o sortie/
-
-# garder le format et l'extension d'origine (morceau.mp3 -> morceau.compressed.mp3)
-python audiocomp.py musique/ -f origine -p auto
-
-# FLAC « quasi sans perte » : bits inaudibles retirés
-python audiocomp.py master.wav -f flac --reduction-bits
-
-# mesurer la différence entre deux fichiers existants
-python audiocomp.py --compare original.flac copie.mp3
+python audiocomp.py morceau.wav                          # -> morceau.opus
+python audiocomp.py album/ -p auto -o sortie/            # débit minimal inaudible
+python audiocomp.py musique/ -f origine -p auto -o sortie/
+python audiocomp.py master.wav -f flac --reduction-bits  # FLAC plus petit
+python audiocomp.py --compare original.flac copie.mp3    # mesure seule
 ```
 
-| Option | Rôle | Défaut |
-|---|---|---|
-| `-f, --format` | `opus`, `mp3`, `m4a`, `aac`, `ogg`, `flac`, `wav`, `aiff`, ou `origine` (garde le format de chaque fichier) | `opus` |
-| `-p, --profile` | `transparent`, `equilibre`, `compact`, `auto` | `transparent` |
-| `--cible DB` | profil `auto` : NMR total maximal | `-10` |
-| `--max-perturbe PCT` | profil `auto` : % maximal de trames perturbées | `1` |
-| `--lissage` | lisse les amplitudes par bande critique (≥ 18 Bark) | — |
-| `--fusion` | met à zéro les raies masquées les plus faibles | — |
-| `--reduction-bits` | retire les bits de poids faible inaudibles (utile en FLAC) | — |
-| `--marge DB` | marge de sécurité sous le masque pour ces trois traitements | `6` |
-| `-c, --cutoff` | coupure du passe-bas en Hz, `none`, ou `auto` (selon profil) | `auto` |
-| `-o, --outdir` | dossier de sortie | dossier source |
-| `--json FICHIER` | enregistre les mesures | — |
-| `--no-eval` | encode sans mesurer (plus rapide) | — |
-| `--compare A B` | mesure seulement | — |
-| `--gui` | ouvre l'interface (avec les fichiers donnés déjà chargés) | — |
-
-### En Python
-
-```python
-from audiocomp import compress, format_report
-
-rapport = compress("concert.flac", "concert.opus", profile="equilibre")
-print(format_report(rapport))
-```
+Toutes les options : [docs/CLI.md](docs/CLI.md).
 
 ## Lire le rapport de mesure
 
@@ -149,30 +136,26 @@ Verdict           : quasi indétectable (bruit nettement sous le seuil de masqua
   pour information.
 
 Ces mesures sont des **estimations objectives**. Pour une preuve formelle, faites
-un test d'écoute ABX (voir [docs/RAPPORT.md §7](docs/RAPPORT.md#7-validation-subjective-protocole-abx)).
+un test d'écoute ABX (voir [docs/RAPPORT.md §7](docs/RAPPORT.md#7-validation-subjective--protocole-abx)).
 
 ## Structure du projet
 
 ```
-audiocomp.py   point d'entrée : interface graphique sans argument, sinon ligne de commande
-gui.py         interface graphique (Qt / PySide6, glisser-déposer)
+audiocomp.py   point d'entrée : application sans argument, sinon ligne de commande
+gui.py         application (Qt / PySide6)
 cli.py         ligne de commande
-core.py        décodage, passe-bas RIF, encodage, modèle psychoacoustique, métriques
+core.py        décodage, filtre, encodage, modèle psychoacoustique, mesures
 auto.py        recherche du débit minimal inaudible
 lissage.py     fusion / lissage des fréquences, réduction de bits
-assets/        polices (Space Grotesk, Instrument Serif) et icônes de l'interface
-tests/         tests unitaires et test de l'interface (pytest)
-docs/
-  GUIDE.md     documentation utilisateur et développeur
-  RAPPORT.md   rapport technique et scientifique
-  figures/     graphiques du rapport
-  resultats_wave.json   mesures brutes (profils fixes)
-  resultats_v2.json     mesures brutes (auto, lissage, fusion, bits)
+assets/        polices et icônes
+tests/         tests (pytest)
+docs/          documentation, rapport et mesures brutes
 ```
 
 ## Tests
 
 ```bash
+pip install pytest
 python -m pytest -q
 ```
 
@@ -184,5 +167,5 @@ versions modifiées qui sont redistribuées doivent rester sous GPL v3 et fourni
 leur code source.
 
 Les polices Space Grotesk et Instrument Serif (`assets/fonts/`) sont sous licence
-SIL Open Font License 1.1 ; leurs licences sont fournies à côté. Qt / PySide6 (LGPL v3), ffmpeg, libopus, LAME et libvorbis sont des logiciels tiers sous leurs propres
-licences (LGPL/GPL/BSD) ; ils sont appelés comme programmes externes.
+SIL Open Font License 1.1 ; leurs licences sont fournies à côté. Qt / PySide6 (LGPL v3), ffmpeg, libopus, LAME et libvorbis sont des logiciels tiers sous
+leurs propres licences (LGPL/GPL/BSD).
