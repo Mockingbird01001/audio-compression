@@ -57,7 +57,8 @@ Une marge plus grande est plus sûre, mais l'effet est plus faible.
 * **Partir de la meilleure source.** Recompresser un MP3 en Opus additionne les deux
   pertes. Le programme le fait, mais le gain est faible et la mesure ne compare qu'au
   fichier d'entrée, pas au master d'origine.
-* **Destination séparée.** Les fichiers existants sont [écrasés sans confirmation](DEPANNAGE.md#écrasement-de-fichiers).
+* **Destination séparée.** Rien n'est écrasé, mais les résultats sont plus faciles à retrouver dans
+  un dossier à part.
 * **Ne pas recompresser en boucle** (génération de pertes).
 * **Écrêtage.** Un signal décodé au-delà de ±1,0 est écrêté avant encodage. Les sources
   masterisées très fort peuvent donc légèrement saturer après filtrage.
@@ -83,7 +84,8 @@ La fenêtre a deux zones : les fichiers à gauche, les réglages à droite.
 | **Compresser** | devient **Annuler** pendant le traitement ; en dessous, l'avancement du lot |
 
 **Format « Origine »** : chaque fichier garde son extension. À côté de l'original, la
-sortie s'appelle `nom.compressed.ext`. Les entrées WMA, ALAC (`.alac`), APE, WavPack,
+sortie s'appelle `nom.compressed.ext`. Dans tous les formats, un nom déjà pris est numéroté
+(`nom (2).ext`) : aucun fichier existant n'est remplacé. Les entrées WMA, ALAC (`.alac`), APE, WavPack,
 MKA, WebM et MP4 ne peuvent pas être réécrites dans leur format et finissent en *Échec* :
 choisissez alors un autre format.
 
