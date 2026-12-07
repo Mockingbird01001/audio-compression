@@ -4,6 +4,7 @@ on:
   push:
     branches: [installateur-windows]
     tags: ["v*"]
+    paths-ignore: ["installateur/**"]   # l'ajout de l'installateur ne relance pas la construction
   workflow_dispatch:
 
 permissions:
@@ -35,6 +36,22 @@ jobs:
           $env:QT_QPA_PLATFORM = "offscreen"
           python -m pip install pytest
           python -m pytest -q
+      - name: Ajout de l'installateur dans la branche
+        if: github.ref == 'refs/heads/installateur-windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installateur | Out-Null
+          Remove-Item installateur\audiocomp-*-setup.exe -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem dist\audiocomp-*-setup.exe | Select-Object -First 1
+          Copy-Item $exe.FullName installateur\
+          git config user.name "BOUFALA Yacine"
+          git config user.email "boufala.yacine.pro@gmail.com"
+          git add -A installateur
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Installateur Windows : installateur/$($exe.Name)"
+            git push origin HEAD:installateur-windows
+          }
       - name: Publication (tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
