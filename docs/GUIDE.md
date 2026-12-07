@@ -1,4 +1,7 @@
-# Guide d'utilisation et de développement
+# Guide d'utilisation
+
+Voir aussi : [ligne de commande](CLI.md) · [limites et dépannage](DEPANNAGE.md) ·
+[architecture](ARCHITECTURE.md)
 
 ## 1. Choisir un format et un profil
 
@@ -9,7 +12,7 @@
 | Archive presque sans perte, beaucoup plus petite que FLAC | `-f flac --reduction-bits` |
 | Compatibilité maximale (autoradio, vieux baladeurs) | `-f mp3 -p transparent` (LAME V0) |
 | Écosystème Apple | `-f m4a -p transparent` |
-| Archivage, aucune perte acceptée | `-f flac` (−40 à −65 % selon le contenu) |
+| Archivage, aucune perte acceptée (source 16 bits) | `-f flac` (−40 à −65 % selon le contenu) |
 | Conserver un WAV (ex. pour un logiciel exigeant du PCM) | `-f wav -c none` (aucun gain de taille) |
 
 ### Profils
@@ -54,33 +57,44 @@ Une marge plus grande est plus sûre, mais l'effet est plus faible.
 * **Partir de la meilleure source.** Recompresser un MP3 en Opus additionne les deux
   pertes. Le programme le fait, mais le gain est faible et la mesure ne compare qu'au
   fichier d'entrée, pas au master d'origine.
+* **Destination séparée.** Les fichiers existants sont [écrasés sans confirmation](DEPANNAGE.md#écrasement-de-fichiers).
 * **Ne pas recompresser en boucle** (génération de pertes).
 * **Écrêtage.** Un signal décodé au-delà de ±1,0 est écrêté avant encodage. Les sources
   masterisées très fort peuvent donc légèrement saturer après filtrage.
 * **Métadonnées.** Les tags (titre, artiste, pochette) ne sont pas recopiés dans cette
   version.
 
-## 3. Interface graphique
+## 3. Application
 
-`python audiocomp.py`, sans argument, ouvre l'application (Qt / PySide6).
-`python audiocomp.py --gui fichiers…` l'ouvre avec des fichiers déjà chargés.
+Ouvrez **audiocomp** depuis le menu des applications (paquet installé), ou lancez
+`python audiocomp.py`. `--gui fichiers…` l'ouvre avec des fichiers déjà chargés.
 
-L'application tient sur un seul écran :
+La fenêtre a deux zones : les fichiers à gauche, les réglages à droite.
 
 | Élément | Rôle |
 |---|---|
-| Zone de dépôt | glisser-déposer de fichiers **et de dossiers**, n'importe où dans la fenêtre ; un clic ouvre le sélecteur. Elle occupe tout l'écran tant que la liste est vide, puis se réduit à un bandeau « Ajouter d'autres fichiers » |
-| Liste | nom, taille, puis l'état : *En attente*, barre et **pourcentage** pendant le traitement, *✓ ratio* une fois terminé, *Échec* (détail en infobulle). Le × retire un fichier ; un double-clic rouvre ses résultats |
-| Format | pastilles Opus, MP3, AAC, FLAC, avec une phrase d'aide sous le choix. Ogg Vorbis et WAV restent disponibles en ligne de commande |
-| Options avancées (repliées) | **Qualité** : Auto, Maximale, Équilibrée, Compacte (désactivée en FLAC). **Traitements** : réduction de bits (FLAC uniquement), lissage, fusion. **Destination** : à côté des originaux, ou un dossier au choix |
-| Barre du bas | avancement du lot (« 47 % · fichier 2/3 · Essai 80k »), *Vider la liste*, bouton **Compresser** qui devient **Annuler** pendant le traitement |
+| Zone de dépôt | glisser-déposer de fichiers **et de dossiers**, n'importe où dans la fenêtre ; un clic ouvre le sélecteur. Elle se réduit à un bandeau « Ajouter des fichiers » dès que la liste n'est plus vide |
+| Liste | nom et taille, puis *En attente*, **pourcentage** et étape en cours, enfin le ratio ou *Échec*. Le × retire un fichier ; un double-clic rouvre son résultat |
+| Vider la liste | retire tous les fichiers (les fichiers sur le disque ne sont pas touchés) |
+| **Format** | **Origine** (par défaut), Opus, MP3, AAC, FLAC. Ogg Vorbis, WAV et AIFF se choisissent en ligne de commande |
+| **Qualité** | Auto (par défaut), Maximale, Équilibrée, Compacte. Sans objet en FLAC |
+| **Traitements** | réduction de bits (fichiers FLAC), lissage, fusion |
+| **Destination** | à côté des originaux (par défaut), ou un dossier au choix ; *Rétablir* revient au défaut |
+| **Compresser** | devient **Annuler** pendant le traitement ; en dessous, l'avancement du lot |
 
-Le pourcentage d'un fichier suit les étapes réelles de la compression, pondérées par
-leur durée : décodage, filtrage, essais de débit du profil Auto, encodage et mesure.
-En profil Auto, la dichotomie peut finir avant le nombre maximal d'essais : le
-pourcentage fait alors un saut en avant. Il ne recule jamais.
+**Format « Origine »** : chaque fichier garde son extension. À côté de l'original, la
+sortie s'appelle `nom.compressed.ext`. Les entrées WMA, ALAC (`.alac`), APE, WavPack,
+MKA, WebM et MP4 ne peuvent pas être réécrites dans leur format et finissent en *Échec* :
+choisissez alors un autre format.
 
-**Fenêtre de résultat** : elle s'ouvre à la fin du lot, avec trois valeurs par fichier.
+Un fichier déjà compressé n'est pas retraité. Pour le recompresser avec d'autres
+réglages, retirez-le de la liste puis ajoutez-le de nouveau.
+
+Le pourcentage suit les étapes réelles (décodage, filtrage, essais de débit, encodage,
+mesure). En qualité Auto, la recherche peut finir tôt : le pourcentage saute alors en avant.
+
+**Fenêtre de résultat** : elle s'ouvre à la fin du lot, avec le bilan (espace gagné,
+taille totale, ratio moyen), le bouton *Ouvrir le dossier* et, par fichier :
 
 | Valeur | Définition |
 |---|---|
@@ -92,84 +106,24 @@ Le bruit en % ne suffit pas à juger l'audibilité. Le témoin MP3 64 kb/s n'a q
 0,72 % de bruit, mais 52,8 % de similarité seulement : son bruit tombe là où il
 s'entend. Opus automatique a 0,28 % de bruit et 99,0 % de similarité.
 
-**Apparence.** L'interface applique sa propre palette claire (papier, encre, orange)
-et ses polices, embarquées dans `assets/fonts/`. Elle reste donc identique et lisible
-quel que soit le thème du système, y compris en thème sombre (GNOME `prefer-dark`).
-`tests/test_gui.py` vérifie ce point en démarrant l'application avec une palette sombre.
-
-Le traitement tourne dans un fil séparé (`QThread`) : la fenêtre reste utilisable.
-**Annuler** arrête après le fichier en cours. Fermer la fenêtre pendant un traitement
+**Annuler** s'arrête après le fichier en cours. Fermer la fenêtre pendant un traitement
 demande une confirmation.
 
-## 4. Architecture
+## 4. Lire le rapport de la ligne de commande
 
-```
-            ┌────────────┐   float32    ┌──────────────┐   float32   ┌────────────┐
- fichier ──►│ decode()   │─────────────►│ lowpass()    │────────────►│ encode()   │──► fichier
- (ffmpeg)   │ ffmpeg→PCM │  [n, canaux] │ RIF Kaiser   │             │ PCM→ffmpeg │    compressé
-            └────────────┘              └──────────────┘             └────────────┘
-                   │                                                        │
-                   └──────────────► measure() ◄─────────────────────────────┘
-                                    align() → snr / lsd / nmr(peaq) / nmr(strict)
-```
-
-| Fonction (`core.py`) | Rôle |
+| Ligne | Sens |
 |---|---|
-| `probe(path)` | fréquence, canaux, durée, codec (ffmpeg seul) |
-| `decode(path, sr, ch)` | tout format → `np.ndarray float32 [n, ch]` |
-| `design_lowpass / lowpass` | filtre RIF à phase linéaire, 100 dB de réjection, retard compensé |
-| `encode(x, sr, out, profile)` | format choisi par l'extension de `out` |
-| `nmr(ref, test, sr, mode)` | modèle psychoacoustique (voir rapport §3) |
-| `align(ref, test)` | compense le retard de l'encodeur par intercorrélation |
-| `measure(src, out)` | rapport complet (`Report`) |
-| `auto.search_bitrate(...)` | dichotomie sur l'échelle de réglages du format |
-| `lissage.lisser(x, sr, ...)` | fusion / lissage / réduction de bits sous le masque |
-| `compress(src, out, profile)` | chaîne complète |
+| NMR total | bruit rapporté au seuil de masquage ; sous 0 dB, l'erreur est théoriquement masquée |
+| Trames perturbées | % de fenêtres de 43 ms où une bande dépasse son masque de plus de 1,5 dB |
+| SNR, distance log-spectrale | mesures classiques ; elles ne disent rien de l'audibilité à elles seules |
+| NMR strict | borne très pessimiste fondée sur la forme d'onde, pour information |
 
-### Ajouter un format
+| Verdict | Condition |
+|---|---|
+| quasi indétectable | NMR total < −10 dB et moins de 1 % de trames perturbées |
+| très probablement transparent | NMR total < −6 dB et moins de 5 % |
+| artefacts possibles | NMR total < 0 dB |
+| dégradation probablement audible | sinon |
 
-1. Ajouter l'extension dans `FORMATS` : `".ext": (famille, codec_ffmpeg, conteneur)`.
-2. Ajouter les options de la famille dans chaque entrée de `PROFILES`.
-3. Pour l'interface, ajouter une pastille dans `FORMATS_UI` (`gui.py`).
-4. Ajouter l'extension au test paramétré `test_roundtrip_all_formats`.
-
-### Ajouter un profil
-
-Ajouter une entrée dans `PROFILES` (clé `cutoff` + options par famille). Elle
-apparaît automatiquement dans la CLI. Pour l'interface, ajoutez-le aussi à
-`PROFILES_UI` dans `gui.py`, avec son libellé et sa description.
-
-## 5. Tests
-
-```bash
-python -m pytest -q
-```
-
-Les tests couvrent : l'échelle de Bark et le seuil absolu d'audition, la planéité
-du passe-bas en bande passante (< 0,01 dB) et sa réjection (> 90 dB), l'absence de
-retard, le NMR (signal identique, bruit fort, offset DC), l'aller-retour
-d'encodage dans chaque format, la reconstruction parfaite de la TFCT du module de
-lissage, le respect du masque par chaque traitement, l'effacement réel des bits, et
-le choix du réglage le plus économe par la recherche automatique.
-
-`tests/test_gui.py` lance l'interface sans écran (`QT_QPA_PLATFORM=offscreen`). Il
-simule un glisser-déposer d'un fichier et d'un dossier, puis vérifie que les fichiers
-non audio et les doublons sont écartés. Il lance ensuite la compression et vérifie
-les fichiers produits, l'ouverture d'une seule fenêtre de résultat et les bornes des
-trois valeurs affichées.
-
-## 6. Reproduire les mesures du rapport
-
-```bash
-for p in transparent equilibre compact; do
-  python audiocomp.py wave.wav -f opus -p $p -o bench/$p --json bench/opus_$p.json
-done
-for f in mp3 m4a ogg flac; do
-  python audiocomp.py wave.wav -f $f -o bench/transparent
-done
-# témoins volontairement dégradés
-ffmpeg -i wave.wav -c:a libmp3lame -b:a 64k bench/ctrl_mp3_64.mp3
-python audiocomp.py --compare wave.wav bench/ctrl_mp3_64.mp3
-```
-
-Les mesures brutes sont dans `docs/resultats_wave.json`.
+Ces mesures sont des estimations. Pour trancher, faites un
+[test d'écoute ABX](RAPPORT.md#7-validation-subjective--protocole-abx).
