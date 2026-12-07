@@ -33,9 +33,10 @@ Un passe-bas trop proche de la moitié de la fréquence d'échantillonnage (coup
 ## Noms de sortie
 
 `<dossier>/<nom>.<format>`. Si ce chemin est la source elle-même :
-`<nom>.compressed.<format>`. Avec `-o`, tous les fichiers arrivent dans le même dossier,
-sans l'arborescence d'origine. Les fichiers existants sont
-[écrasés](DEPANNAGE.md#écrasement-de-fichiers).
+`<nom>.compressed.<format>`. Aucun fichier existant n'est remplacé : un nom déjà pris est
+numéroté (`<nom> (2).<format>`). Avec `-o`, tous les fichiers arrivent dans le même
+dossier, sans l'arborescence d'origine. Relancer sur un dossier déjà traité recompresse
+aussi les sorties précédentes.
 
 ## Exemples
 

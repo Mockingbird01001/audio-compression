@@ -14,7 +14,7 @@ import sys
 
 from core import __version__
 from core import (AUDIO_EXTENSIONS, FORMATS, LOSSLESS, PROFILES, AudioError, compress,
-                   format_report, measure, same_format_ext)
+                   format_report, measure, output_path)
 
 
 def _collect(inputs):
@@ -84,13 +84,9 @@ def main(argv=None):
             if not files:
                 ap.error("aucun fichier audio fourni (ou utilisez --gui)")
             for src in files:
-                base = os.path.splitext(os.path.basename(src))[0]
-                outdir = a.outdir or os.path.dirname(os.path.abspath(src))
-                os.makedirs(outdir, exist_ok=True)
-                ext = same_format_ext(src) if a.format == "origine" else "." + a.format
-                out = os.path.join(outdir, f"{base}{ext}")
-                if os.path.abspath(out) == os.path.abspath(src):
-                    out = os.path.join(outdir, f"{base}.compressed{ext}")
+                out = output_path(src, a.format, a.outdir)
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                ext = os.path.splitext(out)[1]
                 profile = "transparent" if FORMATS[ext][0] in LOSSLESS else a.profile
                 use_l = a.lissage or a.fusion or a.reduction_bits
                 lopts = dict(marge_db=a.marge, fusion=a.fusion, bits=a.reduction_bits,

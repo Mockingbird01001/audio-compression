@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from core import (
-    AUDIO_EXTENSIONS, FORMATS, LOSSLESS, AudioError, __version__, compress, same_format_ext,
+    AUDIO_EXTENSIONS, FORMATS, LOSSLESS, AudioError, __version__, compress, output_path,
 )
 
 # (clé, libellé, phrase d'aide)
@@ -238,18 +238,6 @@ def expand_paths(paths):
             else:
                 ignored += 1
     return found, ignored
-
-
-def output_path(src: str, fmt: str, outdir: str | None) -> str:
-    """Chemin de sortie. fmt="origine" garde l'extension du fichier source ;
-    si la sortie tomberait sur la source, elle devient « nom.compressed.ext »."""
-    d = outdir or os.path.dirname(os.path.abspath(src))
-    base, src_ext = os.path.splitext(os.path.basename(src))
-    ext = same_format_ext(src) if fmt == "origine" else "." + fmt
-    out = os.path.join(d, f"{base}{ext}")
-    if os.path.abspath(out) == os.path.abspath(src):
-        out = os.path.join(d, f"{base}.compressed{ext}")
-    return out
 
 
 def job_settings(src: str, s: dict) -> tuple[str, dict]:

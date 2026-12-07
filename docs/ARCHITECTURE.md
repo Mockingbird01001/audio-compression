@@ -28,6 +28,7 @@ absents de `main` (NumPy à la place de SciPy, ffmpeg sans ffprobe).
 
 | Fonction (`core.py`) | Rôle |
 |---|---|
+| `output_path(src, fmt, outdir)` | nom de sortie libre, jamais un fichier existant |
 | `probe(path)` | fréquence, canaux, durée, codec (ffprobe) |
 | `decode(path, sr, ch)` | tout format → `np.ndarray float32 [n, ch]` |
 | `design_lowpass / lowpass` | filtre RIF à phase linéaire, 100 dB de réjection, retard compensé |
@@ -53,7 +54,8 @@ print(rapport.ratio, rapport.similarity_pct)
 lissage=False, lissage_opts=None, cible_nmr=-10.0, max_perturbe_pct=1.0, fraction=…)`
 renvoie un `Report`, ou `None` si `evaluate=False`. Le format suit l'extension de `out`.
 `progress` reçoit un message par étape, `fraction` l'avancement de 0 à 1. Les erreurs
-de lecture et d'encodage lèvent `AudioError`.
+de lecture et d'encodage lèvent `AudioError`. `compress` écrit à l'endroit demandé : pour
+ne rien écraser, construisez `out` avec `output_path`.
 
 ## 3. Étendre
 

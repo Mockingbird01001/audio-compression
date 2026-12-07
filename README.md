@@ -39,14 +39,12 @@ Il dépend donc entièrement de la justesse du modèle : validez-le par un test 
 |---|---|
 | [Guide d'utilisation](docs/GUIDE.md) | application graphique, choix du format et de la qualité, lecture des mesures |
 | [Ligne de commande](docs/CLI.md) | toutes les options, exemples, rapport JSON |
-| [Limites et dépannage](docs/DEPANNAGE.md) | **à lire avant de traiter une vraie bibliothèque**, messages d'erreur |
+| [Limites et dépannage](docs/DEPANNAGE.md) | limites connues, messages d'erreur |
 | [Architecture et développement](docs/ARCHITECTURE.md) | modules, API Python, ajout d'un format, tests |
 | [Rapport scientifique](docs/RAPPORT.md) | théorie, méthode, mesures, protocole ABX |
 
-> **Attention** : les fichiers de sortie existants sont **écrasés sans confirmation**, et il
-> peut s'agir d'un original (`morceau.wav` converti en MP3 remplace un `morceau.mp3`
-> voisin). Choisissez un dossier de destination séparé et vide.
-> Détails : [Limites et dépannage](docs/DEPANNAGE.md#écrasement-de-fichiers).
+**Aucun fichier existant n'est remplacé** : si le nom de sortie est pris, il est numéroté
+(`morceau (2).mp3`).
 
 ---
 
