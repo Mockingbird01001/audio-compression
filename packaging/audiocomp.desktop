@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=audiocomp
+GenericName=Compression audio
+Comment=Réduit la taille des fichiers audio sans différence audible
+Exec=audiocomp %F
+Icon=audiocomp
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=audio/mpeg;audio/x-wav;audio/wav;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/aac;audio/x-aiff;
+StartupWMClass=audiocomp

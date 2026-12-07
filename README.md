@@ -38,7 +38,20 @@ La justification complète (théorie, méthode, mesures, limites) se trouve dans
 
 ---
 
-## Installation
+## Installer l'application sur Ubuntu (paquet .deb)
+
+```bash
+pip install -r requirements.txt pyinstaller
+bash packaging/build_deb.sh            # -> dist/audiocomp_<version>_amd64.deb
+sudo apt install ./dist/audiocomp_*_amd64.deb
+```
+
+Le paquet installe l'application dans `/opt/audiocomp`, la commande `audiocomp` et un
+lanceur dans le menu des applications ; apt installe aussi ffmpeg. On peut aussi
+l'installer par double-clic sur le `.deb`. Désinstallation : `sudo apt remove audiocomp`.
+Le paquet est construit pour Ubuntu 24.04 et versions suivantes (amd64).
+
+## Installation depuis les sources
 
 Prérequis : **Python ≥ 3.9** et **ffmpeg** (avec libopus, libmp3lame, libvorbis).
 
