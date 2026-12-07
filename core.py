@@ -85,6 +85,23 @@ def same_format_ext(src: str) -> str:
     return ext
 
 
+def output_path(src: str, fmt: str, outdir: str | None = None) -> str:
+    """Chemin de sortie, toujours libre : aucun fichier existant n'est remplacé.
+
+    fmt="origine" garde l'extension de la source. Si la sortie tombe sur la
+    source, elle devient « nom.compressed.ext » ; si le nom est déjà pris,
+    il est numéroté : « nom (2).ext », « nom (3).ext »…"""
+    d = outdir or os.path.dirname(os.path.abspath(src))
+    base, _ = os.path.splitext(os.path.basename(src))
+    ext = same_format_ext(src) if fmt == "origine" else "." + fmt
+    if os.path.abspath(os.path.join(d, base + ext)) == os.path.abspath(src):
+        base += ".compressed"
+    out, n = os.path.join(d, base + ext), 2
+    while os.path.lexists(out):
+        out, n = os.path.join(d, f"{base} ({n}){ext}"), n + 1
+    return out
+
+
 # sous Windows, une application fenêtrée ne doit pas ouvrir une console par appel à ffmpeg
 _RUN = {"creationflags": 0x08000000} if os.name == "nt" else {}  # CREATE_NO_WINDOW
 

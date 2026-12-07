@@ -1,18 +1,6 @@
 # Limites et dépannage
 
-## Écrasement de fichiers
-
-Les sorties existantes sont remplacées **sans confirmation**, dans l'application comme en
-ligne de commande. Seul le fichier en cours de traitement est protégé. Cas dangereux :
-
-* un dossier contient `morceau.mp3` et `morceau.wav`, et vous convertissez en MP3 à côté
-  des originaux : la sortie de `morceau.wav` **remplace l'original** `morceau.mp3` ;
-* `a/piste.wav` et `b/piste.wav` envoyés vers le même dossier : un seul résultat reste ;
-* relancer sur un dossier déjà traité recompresse aussi les sorties précédentes.
-
-**Parade** : une destination séparée et vide, et une sauvegarde des originaux.
-
-## Autres limites
+## Limites
 
 | Limite | Conséquence |
 |---|---|
