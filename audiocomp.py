@@ -11,6 +11,10 @@ import sys
 FROZEN = getattr(sys, "frozen", False)  # application installée (PyInstaller)
 
 if FROZEN:
+    # application fenêtrée sous Windows : pas de console, donc pas de sortie standard
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
     # ffmpeg et ffprobe livrés avec l'application, s'ils sont présents, passent en priorité
     base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
     os.environ["PATH"] = os.path.join(base, "bin") + os.pathsep + os.environ.get("PATH", "")

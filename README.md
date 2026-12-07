@@ -38,7 +38,21 @@ La justification complète (théorie, méthode, mesures, limites) se trouve dans
 
 ---
 
-## Installation
+## Installer l'application sur Windows
+
+Téléchargez `audiocomp-<version>-setup.exe` (onglet **Actions** du dépôt, workflow
+« Installateur Windows », ou page **Releases** pour une version taguée), puis lancez-le :
+l'application s'installe avec son raccourci dans le menu Démarrer ; ffmpeg est inclus.
+
+Pour construire l'installateur soi-même sur un PC Windows (Python 3.10+ et
+[Inno Setup 6](https://jrsoftware.org/isdl.php)) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+# -> dist\audiocomp-<version>-setup.exe
+```
+
+## Installation depuis les sources
 
 Prérequis : **Python ≥ 3.9** et **ffmpeg** (avec libopus, libmp3lame, libvorbis).
 
