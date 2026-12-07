@@ -32,7 +32,7 @@ Section: sound
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${SIZE}
-Depends: ffmpeg, libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libfontconfig1, libdbus-1-3
+Depends: ffmpeg, libc6 (>= 2.39), libstdc++6, zlib1g, libbz2-1.0, liblzma5, libffi8, libexpat1, libssl3t64 | libssl3, libglib2.0-0t64 | libglib2.0-0, libdbus-1-3, libfontconfig1, libfreetype6, libx11-6, libx11-xcb1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-render0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxcb-util1, libegl1, libgl1, libwayland-client0, libwayland-cursor0, libwayland-egl1
 Maintainer: Yacine Boufala <boufala.yacine.pro@gmail.com>
 Homepage: https://github.com/Mockingbird01001/audio-compression
 Description: Compression audio quasi transparente
