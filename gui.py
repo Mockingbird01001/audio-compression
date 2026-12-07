@@ -32,7 +32,7 @@ FORMATS_UI = [
     ("opus", "Opus", "Le plus compact. Lu par les navigateurs, Android et VLC."),
     ("mp3", "MP3", "Compatible avec tous les lecteurs."),
     ("m4a", "AAC", "Format des appareils Apple."),
-    ("flac", "FLAC", "Sans perte : identique à l'original, gain plus modeste."),
+    ("flac", "FLAC", "Sans perte jusqu'à 24 bits, gain plus modeste."),
 ]
 PROFILES_UI = [
     ("auto", "Auto", "Le plus petit débit qui reste inaudible (plus lent)."),

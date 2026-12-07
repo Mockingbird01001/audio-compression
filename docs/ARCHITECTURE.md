@@ -32,7 +32,7 @@ absents de `main` (NumPy à la place de SciPy, ffmpeg sans ffprobe).
 | `probe(path)` | fréquence, canaux, durée, codec (ffprobe) |
 | `decode(path, sr, ch)` | tout format → `np.ndarray float32 [n, ch]` |
 | `design_lowpass / lowpass` | filtre RIF à phase linéaire, 100 dB de réjection, retard compensé |
-| `encode(x, sr, out, profile)` | format choisi par l'extension de `out` |
+| `encode(x, sr, out, profile, bits=16)` | format choisi par l'extension de `out` ; `bits` : 16 ou 24 pour FLAC, WAV, AIFF |
 | `nmr(ref, test, sr, mode)` | modèle psychoacoustique (voir rapport §3) |
 | `align(ref, test)` | compense le retard de l'encodeur par intercorrélation |
 | `measure(src, out)` | rapport complet (`Report`) |
